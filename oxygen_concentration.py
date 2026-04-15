@@ -233,7 +233,7 @@ plt.xlim(0, 330)
 plt.yscale("log")
 plt.gca().invert_yaxis()
 
-plt.xlabel(r"POC flux $\mathcal{F}_O$ [$\textrm{mmolC}/(\textrm{m}^2\textrm{s})$]")
+plt.xlabel(r"oxygen concentration $O_2$ [$\mu\textrm{molO}_2/\textrm{L}$]")
 plt.ylabel(r"depth $z$ [$\textrm{m}$]")
 
 to_save = parent_dir / "graphics" / "concentration.pdf"
