@@ -10,9 +10,9 @@ tableau = list(mcolors.TABLEAU_COLORS)
 
 path_of_data = parent_dir / "data" / "argo_np_data.csv"
 
-data = pd.read_csv(path_of_data)
+all_argo_data = pd.read_csv(path_of_data)
 
-to_average = data[['PRES_ADJUSTED', 'DOXY_ADJUSTED']]
+to_average = all_argo_data[['PRES_ADJUSTED', 'DOXY_ADJUSTED']]
 
 def average_dense(df, sections=80):
     df = df.copy()
@@ -26,11 +26,8 @@ def average_dense(df, sections=80):
 
 oxygen_df_averaged = average_dense(to_average, sections=200)
 
-to_save = parent_dir / "data" / "averate_argo_np_oxygen.csv"
+to_save = parent_dir / "data" / "average_argo_np_oxygen.csv"
 oxygen_df_averaged[['PRES_ADJUSTED', 'DOXY_ADJUSTED']].to_csv(to_save, index=False)
-
-oxygen = data['DOXY_ADJUSTED']
-pressure = data['PRES_ADJUSTED']
 
 fontsize = 20
 marker_size = 10
@@ -51,8 +48,8 @@ plt.rcParams.update(
 fig = plt.figure(figsize=(11.7, 11.7 * figure_aspect_ratio))
 
 plt.scatter(
-    oxygen,
-    pressure,
+    all_argo_data['DOXY_ADJUSTED'],
+    all_argo_data['PRES_ADJUSTED'],
     c=tableau[0],
     s=1,
     rasterized=True,

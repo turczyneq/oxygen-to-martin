@@ -13,7 +13,7 @@ The following data are from EXPORTS 2018 cruise from North Pacyfic, with three i
 To unify measurements depth is presented in meters (conversion factor 0.993 m/dPa) and oxygen concentration in umol/L. The averaging process is done in oxygen_concentration.py
 """
 
-oxygen_path = parent_dir / "data" / "averate_argo_np_oxygen.csv"
+oxygen_path = parent_dir / "data" / "average_argo_np_oxygen.csv"
 oxygen_df = pd.read_csv(oxygen_path, header=[0, 1])
 
 oxygen = np.column_stack(
