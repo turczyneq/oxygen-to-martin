@@ -16,7 +16,7 @@ to_average = data[['PRES_ADJUSTED', 'DOXY_ADJUSTED']]
 
 def average_dense(df, sections=80):
     df = df.copy()
-    df["bin"] = pd.cut(df["PRES_ADJUSTED"], bins=sections)
+    df["bin"] = pd.qcut(df["PRES_ADJUSTED"], q=sections)
 
     stats = df.groupby("bin", observed=False).agg(
         ["mean", "sem"]
@@ -27,7 +27,7 @@ def average_dense(df, sections=80):
 oxygen_df_averaged = average_dense(to_average, sections=200)
 
 to_save = parent_dir / "data" / "averate_argo_np_oxygen.csv"
-oxygen_df_averaged.to_csv(to_save)
+oxygen_df_averaged[['PRES_ADJUSTED', 'DOXY_ADJUSTED']].to_csv(to_save, index=False)
 
 oxygen = data['DOXY_ADJUSTED']
 pressure = data['PRES_ADJUSTED']
