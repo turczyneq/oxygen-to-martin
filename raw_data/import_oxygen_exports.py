@@ -1,7 +1,5 @@
 import numpy as np
-import matplotlib.pyplot as plt
 from pathlib import Path
-from itertools import groupby
 import matplotlib.colors as mcolors
 import pandas as pd
 
@@ -10,15 +8,7 @@ tableau = list(mcolors.TABLEAU_COLORS)
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
-"""
-The following data are from EXPORTS 2018 cruise from North Pacyfic, with three independent oxygen measurements. (https://seabass.gsfc.nasa.gov/cruise/EXPORTSNP).
-To unify measurements depth is presented in meters (conversion factor 0.993 m/dPa) and oxygen concentration in umol/L (conversion factor 43.4859 umol/L / ml/L and 0.97371 umol/L / ml/kg).
-"""
-
-base_path = parent_dir
-filnam = sorted(base_path.glob("*.sb"))
-
-print(filnam)
+filnam = sorted(parent_dir.glob("*.sb"))
 
 
 def process_file(file_path, skip_rows, col_indices, transform_func, to_save):
@@ -47,12 +37,11 @@ def process_file(file_path, skip_rows, col_indices, transform_func, to_save):
     data = data[data[:, 0] > 0]
     data = data[data[:, 1] > 0]
 
-    np.savetxt(
-        to_save,
-        data,
-        delimiter=",",
-        header="mean depht [m], mean oxygen concentration [umol/L]",
-    )
+    df = pd.DataFrame()
+    df["depth_[m]"] = data[:,0]
+    df["oxygen_[umol/L]"] = data[:,1]
+
+    df.to_csv(to_save, index=False)
 
     return None
 
@@ -152,10 +141,13 @@ deep_oxygen = average_sparse(oxygen_3[oxygen_3[:, 0] > 200])
 mean_oxygen = np.concatenate((shallow_oxygen, deep_oxygen), axis=0)
 mean_oxygen = mean_oxygen[mean_oxygen[:, 0].argsort()]
 
+mean_oxygen_df = pd.DataFrame()
+
+mean_oxygen_df["depth_[m]"] = mean_oxygen[:,0]
+mean_oxygen_df["sigma_depth_[m]"] = mean_oxygen[:,1]
+mean_oxygen_df["oxygen_[umol/L]"] = mean_oxygen[:,2]
+mean_oxygen_df["sigma_oxygen_[umol/L]"] = mean_oxygen[:,3]
+
+
 data_path = oxygen_dir / "data" / "mean_oxygen_exports_np_2018.csv"
-np.savetxt(
-    data_path,
-    mean_oxygen,
-    delimiter=",",
-    header="mean depht [m], uncertainty of depth [m], mean oxygen concentration [umolO_2/L], uncertainty of oxygen concentration [umolO_2/L]",
-)
+mean_oxygen_df.to_csv(data_path, index=False)

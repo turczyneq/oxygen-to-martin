@@ -206,5 +206,4 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-data/argo_np_data.csv
-raw_data/argo_np_data.csv
+data/all_data_argo_np.csv

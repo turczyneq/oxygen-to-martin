@@ -5,9 +5,8 @@ import pandas as pd
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
-'''
-import and save ARGO float data
-'''
+
+# import and save ARGO float data
 
 argo = Argo()
 
@@ -16,19 +15,29 @@ profiles_np = argo.select_profiles(
 )
 
 float_data = argo.load_float_data(profiles_np, ["PRES", "DOXY"])
+to_save_etire_path = oxygen_dir / "data" / "all_data_argo_np.csv"
+float_data.to_csv(to_save_etire_path, index=False)
 
-to_save_etire = oxygen_dir / "data" / "argo_np_data.csv"
 
-float_data.to_csv(to_save_etire)
+# convert pressure to depth, and save only depth, oxygen and date
 
-'''
-save bin averaged data
-'''
+all_oxygen_df = pd.DataFrame()
 
-to_average = float_data[['PRES_ADJUSTED', 'DOXY_ADJUSTED']]
+all_oxygen_df["date"] = float_data["DATE"]
+all_oxygen_df["depth_[m]"] = float_data["PRES_ADJUSTED"] / 1.027
+all_oxygen_df["oxygen_[umol/L]"] = float_data["DOXY_ADJUSTED"]
+
+
+to_save_all_oxygen_path = oxygen_dir / "data" / "all_oxygen_argo_np.csv"
+all_oxygen_df.to_csv(to_save_all_oxygen_path, index=False)
+
+
+# convert pressure to depht and save bin averaged data
+to_average = float_data[["PRES_ADJUSTED", "DOXY_ADJUSTED"]]
+
 
 def average_dense(df, sections=80):
-    '''
+    """
     Average data frame with given amount of sections and compute standard deviation of the mean
 
     Parameters
@@ -38,24 +47,30 @@ def average_dense(df, sections=80):
 
     sections: int
         how many sections to average
-    
+
     Returns
     --------
     DataFrame
         ["PRES_ADJUSTED", "DOXY_ADJUSTED"]
-        [["mean", "sem"], ["mean", "sem"]] 
-    '''
-    
+        [["mean", "sem"], ["mean", "sem"]]
+    """
+
     df = df.copy()
     df["bin"] = pd.qcut(df["PRES_ADJUSTED"], q=sections)
 
-    stats = df.groupby("bin", observed=False).agg(
-        ["mean", "sem"]
-    )
+    stats = df.groupby("bin", observed=False).agg(["mean", "sem"])
 
     return stats
 
+
 oxygen_df_averaged = average_dense(to_average, sections=200)
 
-to_save = oxygen_dir / "data" / "average_argo_np_oxygen.csv"
-oxygen_df_averaged[['PRES_ADJUSTED', 'DOXY_ADJUSTED']].to_csv(to_save, index=False)
+df_to_save = pd.DataFrame()
+
+df_to_save["depth_[m]"] = oxygen_df_averaged[("PRES_ADJUSTED", "mean")] / 1.027
+df_to_save["sigma_depth_[m]"] = oxygen_df_averaged[("PRES_ADJUSTED", "sem")] / 1.027
+df_to_save["oxygen_[umol/L]"] = oxygen_df_averaged[("DOXY_ADJUSTED", "mean")]
+df_to_save["sigma_oxygen_[umol/L]"] = oxygen_df_averaged[("DOXY_ADJUSTED", "sem")]
+
+to_save = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
+df_to_save.to_csv(to_save, index=False)
