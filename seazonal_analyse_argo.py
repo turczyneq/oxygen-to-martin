@@ -14,6 +14,8 @@ all_argo_data = pd.read_csv(path_of_data)
 
 all_argo_data["DATE"] = pd.to_datetime(all_argo_data["DATE"], format="ISO8601")
 
+all_argo_data = all_argo_data.dropna()
+all_argo_data = all_argo_data[all_argo_data['DOXY_ADJUSTED'] > 10]
 
 def average_dense(df, sections=80):
     df = df.copy()
@@ -52,7 +54,7 @@ plt.rcParams.update(
 )
 fig = plt.figure(figsize=(11.7, 11.7 * figure_aspect_ratio))
 
-for i, per_month in enumerate(oxygen_by_months):
+for i, per_month in enumerate(average_oxygen_by_months):
     if i < 6:
         what_color = i
     else:
