@@ -45,10 +45,9 @@ def process_file(file_path, skip_rows, col_indices, transform_func, to_save):
 
     return None
 
-
-oxygen_path_1 = oxygen_dir / "data" / "oxygen_exports_np_2018_1.csv"
-oxygen_path_2 = oxygen_dir / "data" / "oxygen_exports_np_2018_2.csv"
-oxygen_path_3 = oxygen_dir / "data" / "oxygen_exports_np_2018_3.csv"
+oxygen_path_1 = oxygen_dir / "data" / "oxygen_exports_np_2018_aanderaa.csv"
+oxygen_path_2 = oxygen_dir / "data" / "oxygen_exports_np_2018_seabird.csv"
+oxygen_path_3 = oxygen_dir / "data" / "oxygen_exports_np_2018_winkler.csv"
 
 imp1 = process_file(
     filnam[0],

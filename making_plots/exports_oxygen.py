@@ -10,9 +10,9 @@ tableau = list(mcolors.TABLEAU_COLORS)
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
-oxygen_path_1 = oxygen_dir / "data" / "oxygen_exports_np_2018_1.csv"
-oxygen_path_2 = oxygen_dir / "data" / "oxygen_exports_np_2018_2.csv"
-oxygen_path_3 = oxygen_dir / "data" / "oxygen_exports_np_2018_3.csv"
+oxygen_path_1 = oxygen_dir / "data" / "oxygen_exports_np_2018_aanderaa.csv"
+oxygen_path_2 = oxygen_dir / "data" / "oxygen_exports_np_2018_seabird.csv"
+oxygen_path_3 = oxygen_dir / "data" / "oxygen_exports_np_2018_winkler.csv"
 mean_oxygen_path = oxygen_dir / "data" / "mean_oxygen_exports_np_2018.csv"
 
 oxygen_1 = pd.read_csv(oxygen_path_1)
