@@ -6,7 +6,7 @@ import json
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
-path_to_physical_quant = oxygen_dir / "physical_values"
+path_to_physical_quant = oxygen_dir / "physical_values.json"
 with open(path_to_physical_quant, "r") as file:
     physical_quantities = json.load(file)
 
