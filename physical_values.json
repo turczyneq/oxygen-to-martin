@@ -1,0 +1,19 @@
+{
+    "gravity_acceleration": {
+        "value": 9.81,
+        "units": "kg * m^2/s"
+    },
+    "density": {
+        "value": 1027,
+        "units": "kg / m^3"
+    },
+    "ml_to_umol": {
+        "value": 44.66,
+        "units": "umol/ml"
+    },
+    "dbar_to_pascals":{
+        "value": 10000,
+        "units": "Pa/dbar"
+    }
+
+}

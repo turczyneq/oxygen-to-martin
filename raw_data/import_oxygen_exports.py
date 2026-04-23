@@ -2,11 +2,21 @@ import numpy as np
 from pathlib import Path
 import matplotlib.colors as mcolors
 import pandas as pd
+import json
 
 tableau = list(mcolors.TABLEAU_COLORS)
 
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
+
+path_to_physical_quant = oxygen_dir / "physical_values"
+with open(path_to_physical_quant, "r") as file:
+    physical_quantities = json.load(file)
+
+g = physical_quantities["gravity_acceleration"]["value"]
+density = physical_quantities["density"]["value"]
+ml_to_umol = physical_quantities["ml_to_umol"]["value"]
+dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
 
 filnam = sorted(parent_dir.glob("*.sb"))
 
@@ -38,12 +48,13 @@ def process_file(file_path, skip_rows, col_indices, transform_func, to_save):
     data = data[data[:, 1] > 0]
 
     df = pd.DataFrame()
-    df["depth_[m]"] = data[:,0]
-    df["oxygen_[umol/L]"] = data[:,1]
+    df["depth_[m]"] = data[:, 0]
+    df["oxygen_[umol/L]"] = data[:, 1]
 
     df.to_csv(to_save, index=False)
 
     return None
+
 
 oxygen_path_1 = oxygen_dir / "data" / "oxygen_exports_np_2018_aanderaa.csv"
 oxygen_path_2 = oxygen_dir / "data" / "oxygen_exports_np_2018_seabird.csv"
@@ -53,7 +64,7 @@ imp1 = process_file(
     filnam[0],
     45,
     [4, -2],
-    lambda v: [(v[0] * 10**4) / (1027 * 9.81), v[1]],
+    lambda v: [(v[0] * dbar_to_pascals) / (density * g), v[1] * density * 10 ** (-3)],
     oxygen_path_1,
 )
 
@@ -61,7 +72,7 @@ imp2 = process_file(
     filnam[1],
     42,
     [4, -1],
-    lambda v: [(v[0] * 10**4) / (1027 * 9.81), v[1] / 1.027],
+    lambda v: [(v[0] * dbar_to_pascals) / (density * g), v[1] * density * 10 ** (-3)],
     oxygen_path_2,
 )
 
@@ -69,7 +80,7 @@ imp3 = process_file(
     filnam[2],
     39,
     [10, -3],
-    lambda v: [v[0], (44.66 * v[1]) / 1.027],
+    lambda v: [v[0], (ml_to_umol * v[1]) * density * 10 ** (-3)],
     oxygen_path_3,
 )
 
@@ -130,6 +141,7 @@ def average_sparse(dat, forcedsplit=20):
 
     return np.array([summarize(b) for b in final_blocks])
 
+
 all_data_shallow = np.concatenate((oxygen_1, oxygen_2, oxygen_3), axis=0)
 all_data_shallow = all_data_shallow[all_data_shallow[:, 0] < 200]
 all_data_shallow = all_data_shallow[all_data_shallow[:, 0].argsort()]
@@ -142,10 +154,10 @@ mean_oxygen = mean_oxygen[mean_oxygen[:, 0].argsort()]
 
 mean_oxygen_df = pd.DataFrame()
 
-mean_oxygen_df["depth_[m]"] = mean_oxygen[:,0]
-mean_oxygen_df["sigma_depth_[m]"] = mean_oxygen[:,1]
-mean_oxygen_df["oxygen_[umol/L]"] = mean_oxygen[:,2]
-mean_oxygen_df["sigma_oxygen_[umol/L]"] = mean_oxygen[:,3]
+mean_oxygen_df["depth_[m]"] = mean_oxygen[:, 0]
+mean_oxygen_df["sigma_depth_[m]"] = mean_oxygen[:, 1]
+mean_oxygen_df["oxygen_[umol/L]"] = mean_oxygen[:, 2]
+mean_oxygen_df["sigma_oxygen_[umol/L]"] = mean_oxygen[:, 3]
 
 
 data_path = oxygen_dir / "data" / "mean_oxygen_exports_np_2018.csv"

@@ -1,10 +1,18 @@
 from oneargopy.OneArgo import Argo
 from pathlib import Path
 import pandas as pd
+import json
 
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
+path_to_physical_quant = oxygen_dir / "physical_values"
+with open(path_to_physical_quant, "r") as file:
+    physical_quantities = json.load(file)
+
+g = physical_quantities["gravity_acceleration"]["value"]
+density = physical_quantities["density"]["value"]
+dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
 
 # import and save ARGO float data
 
@@ -24,7 +32,9 @@ float_data.to_csv(to_save_etire_path, index=False)
 all_oxygen_df = pd.DataFrame()
 
 all_oxygen_df["date"] = float_data["DATE"]
-all_oxygen_df["depth_[m]"] = float_data["PRES_ADJUSTED"] / 1.027
+all_oxygen_df["depth_[m]"] = (
+    float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
+)
 all_oxygen_df["oxygen_[umol/L]"] = float_data["DOXY_ADJUSTED"]
 
 
