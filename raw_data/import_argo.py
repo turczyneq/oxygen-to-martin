@@ -37,13 +37,15 @@ all_oxygen_df["depth_[m]"] = (
 )
 all_oxygen_df["oxygen_[umol/L]"] = float_data["DOXY_ADJUSTED"]
 
+all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen_[umol/L]"].notna()]
+all_oxygen_df = all_oxygen_df.sort_values(by="depth_[m]")
 
 to_save_all_oxygen_path = oxygen_dir / "data" / "all_oxygen_argo_np.csv"
 all_oxygen_df.to_csv(to_save_all_oxygen_path, index=False)
 
 
 # convert pressure to depht and save bin averaged data
-to_average = float_data[["PRES_ADJUSTED", "DOXY_ADJUSTED"]]
+to_average = all_oxygen_df[["depth_[m]", "oxygen_[umol/L]"]]
 
 
 def average_dense(df, sections=80):
@@ -66,7 +68,7 @@ def average_dense(df, sections=80):
     """
 
     df = df.copy()
-    df["bin"] = pd.qcut(df["PRES_ADJUSTED"], q=sections)
+    df["bin"] = pd.qcut(df["depth_[m]"], q=sections)
 
     stats = df.groupby("bin", observed=False).agg(["mean", "sem"])
 
@@ -77,10 +79,10 @@ oxygen_df_averaged = average_dense(to_average, sections=200)
 
 df_to_save = pd.DataFrame()
 
-df_to_save["depth_[m]"] = oxygen_df_averaged[("PRES_ADJUSTED", "mean")] / 1.027
-df_to_save["sigma_depth_[m]"] = oxygen_df_averaged[("PRES_ADJUSTED", "sem")] / 1.027
-df_to_save["oxygen_[umol/L]"] = oxygen_df_averaged[("DOXY_ADJUSTED", "mean")]
-df_to_save["sigma_oxygen_[umol/L]"] = oxygen_df_averaged[("DOXY_ADJUSTED", "sem")]
+df_to_save["depth_[m]"] = oxygen_df_averaged[("depth_[m]", "mean")]
+df_to_save["sigma_depth_[m]"] = oxygen_df_averaged[("depth_[m]", "sem")]
+df_to_save["oxygen_[umol/L]"] = oxygen_df_averaged[("oxygen_[umol/L]", "mean")]
+df_to_save["sigma_oxygen_[umol/L]"] = oxygen_df_averaged[("oxygen_[umol/L]", "sem")]
 
 to_save = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
 df_to_save.to_csv(to_save, index=False)
