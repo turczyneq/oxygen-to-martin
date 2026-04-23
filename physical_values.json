@@ -7,14 +7,28 @@
         "value": 1027,
         "units": "kg / m^3"
     },
-    "ml_to_umol": {
+    "ml_to_umol_O2": {
         "value": 44.66,
-        "units": "umol/ml",
-        "comment": "molar volume, C = 22391 ml/mol (Garcia Herncin E., Gordon Louis I., (1992), Oxygen solubility in seawater: Better fitting equations, Limnology and Oceanography, 37). 1/C = 44.66 umol/ml"
+        "units": "umol_O_2/ml",
+        "comment": "molar volume, C = 22391 ml/mol_O_2, so 1/C = 44.66 umol_O_2/ml (Garcia Herncin E., Gordon Louis I., (1992), Oxygen solubility in seawater: Better fitting equations, Limnology and Oceanography, 37)"
     },
-    "dbar_to_pascals":{
-        "value": 10000,
+    "dbar_to_pascals": {
+        "value": 1e4,
         "units": "Pa/dbar"
+    },
+    "m^3_to_L": {
+        "value": 1e-3,
+        "units": "L/m^3"
+    },
+    "chlorophil_activity": {
+        "value": 8.65e-4,
+        "units": "mg_C/(mg_Chl_a * s)",
+        "comment": "value computed in raw_data/import_bouman.py from data Bouman, H. A., et al. (2018). Photosynthesis-irradiance parameters of marine phytoplankton: synthesis of a global data set. Earth System Science Data, 10(1), 251-266."
+    },
+    "mg_to_umol_C": {
+        "value": 83.3,
+        "units": "umol_C/mg",
+        "comment": "molar mass, C = 12 g / mol_C, so 1/C = 83.3 umol_C / mg"
     }
 
 }

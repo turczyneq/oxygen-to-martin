@@ -15,7 +15,7 @@ with open(path_to_physical_quant, "r") as file:
 
 g = physical_quantities["gravity_acceleration"]["value"]
 density = physical_quantities["density"]["value"]
-ml_to_umol = physical_quantities["ml_to_umol"]["value"]
+ml_to_umol = physical_quantities["ml_to_umol_O2"]["value"]
 dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
 
 filnam = sorted(parent_dir.glob("*.sb"))

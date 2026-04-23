@@ -13,6 +13,7 @@ with open(path_to_physical_quant, "r") as file:
 g = physical_quantities["gravity_acceleration"]["value"]
 density = physical_quantities["density"]["value"]
 dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
+m3_to_L = physical_quantities["m^3_to_L"]["value"]
 
 # import and save ARGO float data
 
@@ -95,9 +96,9 @@ chla_to_average["date"] = float_data["DATE"]
 chla_to_average["depth_[m]"] = (
     float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
 )
-chla_to_average["chlorophil_[mg/m^3]"] = float_data["CHLA_ADJUSTED"]
+chla_to_average["chlorophil_[mg/L]"] = float_data["CHLA_ADJUSTED"] / m3_to_L
 
-chla_to_average = chla_to_average[chla_to_average["chlorophil_[mg/m^3]"].notna()]
+chla_to_average = chla_to_average[chla_to_average["chlorophil_[mg/L]"].notna()]
 chla_to_average = chla_to_average.sort_values(by="depth_[m]")
 
 to_save_all_cholorophi_path = oxygen_dir / "data" / "all_chlorophil_argo_np.csv"
@@ -109,8 +110,8 @@ chla_to_save = pd.DataFrame()
 
 chla_to_save["depth_[m]"] = chla_averaged[("depth_[m]", "mean")]
 chla_to_save["sigma_depth_[m]"] = chla_averaged[("depth_[m]", "sem")]
-chla_to_save["chlorophil_[mg/m^3]"] = chla_averaged[("chlorophil_[mg/m^3]", "mean")]
-chla_to_save["sigma_chlorophil_[mg/m^3]"] = chla_averaged[("chlorophil_[mg/m^3]", "sem")]
+chla_to_save["chlorophil_[mg/L]"] = chla_averaged[("chlorophil_[mg/L]", "mean")]
+chla_to_save["sigma_chlorophil_[mg/L]"] = chla_averaged[("chlorophil_[mg/L]", "sem")]
 
 to_save = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
 chla_to_save.to_csv(to_save, index=False)
