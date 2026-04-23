@@ -22,7 +22,7 @@ profiles_np = argo.select_profiles(
     lon_lim=[-145, -142], lat_lim=[49, 51], start_date="2018-01-01", type="bgc"
 )
 
-float_data = argo.load_float_data(profiles_np, ["PRES", "DOXY"])
+float_data = argo.load_float_data(profiles_np, ["PRES", "DOXY", "CHLA"])
 to_save_etire_path = oxygen_dir / "data" / "all_data_argo_np.csv"
 float_data.to_csv(to_save_etire_path, index=False)
 
@@ -44,7 +44,7 @@ to_save_all_oxygen_path = oxygen_dir / "data" / "all_oxygen_argo_np.csv"
 all_oxygen_df.to_csv(to_save_all_oxygen_path, index=False)
 
 
-# convert pressure to depht and save bin averaged data
+# convert pressure to depht and save bin averaged oxygen data
 to_average = all_oxygen_df[["depth_[m]", "oxygen_[umol/L]"]]
 
 
@@ -86,3 +86,31 @@ df_to_save["sigma_oxygen_[umol/L]"] = oxygen_df_averaged[("oxygen_[umol/L]", "se
 
 to_save = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
 df_to_save.to_csv(to_save, index=False)
+
+# convert pressure to depht and save bin averaged chlorophyl data
+
+chla_to_average = pd.DataFrame()
+
+chla_to_average["date"] = float_data["DATE"]
+chla_to_average["depth_[m]"] = (
+    float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
+)
+chla_to_average["chlorophil_[mg/m^3]"] = float_data["CHLA_ADJUSTED"]
+
+chla_to_average = chla_to_average[chla_to_average["chlorophil_[mg/m^3]"].notna()]
+chla_to_average = chla_to_average.sort_values(by="depth_[m]")
+
+to_save_all_cholorophi_path = oxygen_dir / "data" / "all_chlorophil_argo_np.csv"
+chla_to_average.to_csv(to_save_all_cholorophi_path, index=False)
+
+chla_averaged = average_dense(chla_to_average, sections=200)
+
+chla_to_save = pd.DataFrame()
+
+chla_to_save["depth_[m]"] = chla_averaged[("depth_[m]", "mean")]
+chla_to_save["sigma_depth_[m]"] = chla_averaged[("depth_[m]", "sem")]
+chla_to_save["chlorophil_[mg/m^3]"] = chla_averaged[("chlorophil_[mg/m^3]", "mean")]
+chla_to_save["sigma_chlorophil_[mg/m^3]"] = chla_averaged[("chlorophil_[mg/m^3]", "sem")]
+
+to_save = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
+chla_to_save.to_csv(to_save, index=False)

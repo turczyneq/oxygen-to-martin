@@ -207,4 +207,6 @@ marimo/_lsp/
 __marimo__/
 
 data/all_data_argo_np.csv
+data/all_oxygen_argo_np
+data/all_chlorophil_argo_np.csv
 old/
