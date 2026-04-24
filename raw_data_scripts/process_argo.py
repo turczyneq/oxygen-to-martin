@@ -11,6 +11,14 @@ parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
 path_to_physical_quant = oxygen_dir / "physical_values.json"
+
+to_read_path = oxygen_dir / "raw_data" / "argo_2026.csv"
+
+to_save_all_cholorophi_path = oxygen_dir / "data" / "all_chlorophil_argo_np.csv"
+to_save_all_oxygen_path = oxygen_dir / "data" / "all_oxygen_argo_np.csv"
+to_save_mean_oxy = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
+to_save_mean_chla = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
+
 with open(path_to_physical_quant, "r") as file:
     physical_quantities = json.load(file)
 
@@ -19,7 +27,7 @@ density = physical_quantities["density"]["value"]
 dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
 m3_to_L = physical_quantities["m^3_to_L"]["value"]
 
-to_read_path = oxygen_dir / "raw_data" / "all_data_argo_np.csv"
+
 float_data = pd.read_csv(to_read_path)
 
 # convert pressure to depth, and save only depth, oxygen and date
@@ -35,10 +43,10 @@ all_oxygen_df["oxygen_[umol/L]"] = float_data["DOXY_ADJUSTED"]
 all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen_[umol/L]"].notna()]
 all_oxygen_df = all_oxygen_df.sort_values(by="depth_[m]")
 
-to_save_all_oxygen_path = oxygen_dir / "data" / "all_oxygen_argo_np.csv"
 all_oxygen_df.to_csv(to_save_all_oxygen_path, index=False)
 
 to_average = all_oxygen_df[["depth_[m]", "oxygen_[umol/L]"]]
+
 
 def average_dense(df, sections=80):
     """
@@ -76,8 +84,8 @@ df_to_save["sigma_depth_[m]"] = oxygen_df_averaged[("depth_[m]", "sem")]
 df_to_save["oxygen_[umol/L]"] = oxygen_df_averaged[("oxygen_[umol/L]", "mean")]
 df_to_save["sigma_oxygen_[umol/L]"] = oxygen_df_averaged[("oxygen_[umol/L]", "sem")]
 
-to_save = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
-df_to_save.to_csv(to_save, index=False)
+
+df_to_save.to_csv(to_save_mean_oxy, index=False)
 
 # convert pressure to depht and save bin averaged chlorophyl data
 
@@ -92,7 +100,7 @@ chla_to_average["chlorophil_[mg/L]"] = float_data["CHLA_ADJUSTED"] / m3_to_L
 chla_to_average = chla_to_average[chla_to_average["chlorophil_[mg/L]"].notna()]
 chla_to_average = chla_to_average.sort_values(by="depth_[m]")
 
-to_save_all_cholorophi_path = oxygen_dir / "data" / "all_chlorophil_argo_np.csv"
+
 chla_to_average.to_csv(to_save_all_cholorophi_path, index=False)
 
 chla_to_average = chla_to_average.drop(columns=["date"])
@@ -106,7 +114,6 @@ chla_to_save["sigma_depth_[m]"] = chla_averaged[("depth_[m]", "sem")]
 chla_to_save["chlorophil_[mg/L]"] = chla_averaged[("chlorophil_[mg/L]", "mean")]
 chla_to_save["sigma_chlorophil_[mg/L]"] = chla_averaged[("chlorophil_[mg/L]", "sem")]
 
-to_save = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
-chla_to_save.to_csv(to_save, index=False)
+chla_to_save.to_csv(to_save_mean_chla, index=False)
 
 print("Saved clean data")

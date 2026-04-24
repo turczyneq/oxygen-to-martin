@@ -5,6 +5,7 @@ It takes a while to run.
 
 print("THIS SCRIPT TAKES A LONG TIME TO RUN")
 print("ARE YOU SURE?")
+input()
 
 from oneargopy.OneArgo import Argo
 from pathlib import Path
@@ -15,6 +16,8 @@ parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
 path_to_physical_quant = oxygen_dir / "physical_values.json"
+output_path = oxygen_dir / "raw_data" / "argo_2026.csv"
+
 with open(path_to_physical_quant, "r") as file:
     physical_quantities = json.load(file)
 
@@ -32,7 +35,7 @@ profiles_np = argo.select_profiles(
 )
 
 float_data = argo.load_float_data(profiles_np, ["PRES", "DOXY", "CHLA"])
-to_save_etire_path = oxygen_dir / "raw_data" / "all_data_argo_np.csv"
-float_data.to_csv(to_save_etire_path, index=False)
+
+float_data.to_csv(output_path, index=False)
 
 print("Saved float data")
