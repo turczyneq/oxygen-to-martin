@@ -15,8 +15,8 @@ Given in "pipeline order"
 | `data`             | uniform csv files                                            |
 | `analysis`         | scripts turning uniform data into agregates and results      |
 | `results`          | analysis results, csv files ready for plotting               |
-| `plots`            | images of plots                                              |
-| `plots_scripts`    | scripts which make plots                                     |
+| `graphics`            | images of plots                                              |
+| `graphics_scripts`    | scripts which make plots                                     |
 
 # Licence
 
