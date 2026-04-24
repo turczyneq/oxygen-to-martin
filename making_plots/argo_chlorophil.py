@@ -60,9 +60,7 @@ plt.plot(
 plt.errorbar(
     oxygen_argo_averaged["chlorophil_[mg/L]"],
     oxygen_argo_averaged["depth_[m]"],
-    xerr=oxygen_argo_averaged["sigma_chlorophil_[mg/L]"]
-    * chlorophil_activity
-    * mg_to_umol_C,
+    xerr=oxygen_argo_averaged["sigma_chlorophil_[mg/L]"],
     yerr=oxygen_argo_averaged["sigma_depth_[m]"],
     c=tableau[3],
     # s=5,
@@ -74,13 +72,13 @@ plt.errorbar(
 
 plt.legend(loc=(0.5, 0.3), frameon=False, fontsize=fontsize)
 
-plt.ylim(5, 2200)
-# plt.xlim(0, 330)
-plt.yscale("log")
-plt.xscale("log")
+plt.ylim(5, 200)
+plt.xlim(0, 1500)
+# plt.yscale("log")
+# plt.xscale("log")
 plt.gca().invert_yaxis()
 
-plt.xlabel(r"photosynthesis maximal activity \textit{Chl} [$\textrm{mg}/\textrm{L}$]")
+plt.xlabel(r"chlorophil concentration \textit{Chl} [$\textrm{mg}/\textrm{L}$]")
 plt.ylabel(r"depth $z$ [$\textrm{m}$]")
 
 to_save = oxygen_dir / "graphics" / "argo_chlorophil_concentration.pdf"
