@@ -1,3 +1,7 @@
+"""
+This scirpt processes ARGO data from raw file to a clean file.
+"""
+
 from oneargopy.OneArgo import Argo
 from pathlib import Path
 import pandas as pd
@@ -15,18 +19,8 @@ density = physical_quantities["density"]["value"]
 dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
 m3_to_L = physical_quantities["m^3_to_L"]["value"]
 
-# import and save ARGO float data
-
-argo = Argo()
-
-profiles_np = argo.select_profiles(
-    lon_lim=[-145, -142], lat_lim=[49, 51], start_date="2018-01-01", type="bgc"
-)
-
-float_data = argo.load_float_data(profiles_np, ["PRES", "DOXY", "CHLA"])
-to_save_etire_path = oxygen_dir / "data" / "all_data_argo_np.csv"
-float_data.to_csv(to_save_etire_path, index=False)
-
+to_read_path = oxygen_dir / "raw_data" / "all_data_argo_np.csv"
+float_data = pd.read_csv(to_read_path)
 
 # convert pressure to depth, and save only depth, oxygen and date
 
@@ -44,10 +38,7 @@ all_oxygen_df = all_oxygen_df.sort_values(by="depth_[m]")
 to_save_all_oxygen_path = oxygen_dir / "data" / "all_oxygen_argo_np.csv"
 all_oxygen_df.to_csv(to_save_all_oxygen_path, index=False)
 
-
-# convert pressure to depht and save bin averaged oxygen data
 to_average = all_oxygen_df[["depth_[m]", "oxygen_[umol/L]"]]
-
 
 def average_dense(df, sections=80):
     """
@@ -104,6 +95,8 @@ chla_to_average = chla_to_average.sort_values(by="depth_[m]")
 to_save_all_cholorophi_path = oxygen_dir / "data" / "all_chlorophil_argo_np.csv"
 chla_to_average.to_csv(to_save_all_cholorophi_path, index=False)
 
+chla_to_average = chla_to_average.drop(columns=["date"])
+
 chla_averaged = average_dense(chla_to_average, sections=200)
 
 chla_to_save = pd.DataFrame()
@@ -115,3 +108,5 @@ chla_to_save["sigma_chlorophil_[mg/L]"] = chla_averaged[("chlorophil_[mg/L]", "s
 
 to_save = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
 chla_to_save.to_csv(to_save, index=False)
+
+print("Saved clean data")
