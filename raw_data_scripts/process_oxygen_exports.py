@@ -1,15 +1,23 @@
 import numpy as np
 from pathlib import Path
-import matplotlib.colors as mcolors
 import pandas as pd
 import json
-
-tableau = list(mcolors.TABLEAU_COLORS)
 
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
 path_to_physical_quant = oxygen_dir / "physical_values.json"
+
+aanderaa_raw_path = oxygen_dir / "raw_data" / "aanderaa_2018.sb"
+seabird_raw_path = oxygen_dir / "raw_data" / "seabird_2018.sb"
+winkler_raw_path = oxygen_dir / "raw_data" / "winkler_2018.sb"
+
+aanderaa_clean_path = oxygen_dir / "data" / "oxygen_exports_np_2018_aanderaa.csv"
+seabird_clean_path = oxygen_dir / "data" / "oxygen_exports_np_2018_seabird.csv"
+winkler_clean_path = oxygen_dir / "data" / "oxygen_exports_np_2018_winkler.csv"
+
+mean_oxygen_path = oxygen_dir / "data" / "mean_oxygen_exports_np_2018.csv"
+
 with open(path_to_physical_quant, "r") as file:
     physical_quantities = json.load(file)
 
@@ -18,13 +26,10 @@ density = physical_quantities["density"]["value"]
 ml_to_umol = physical_quantities["ml_to_umol_O2"]["value"]
 dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
 
-filnam = sorted(parent_dir.glob("*.sb"))
-
-
 def process_file(file_path, skip_rows, col_indices, transform_func, to_save):
     results = []
     if not file_path.exists():
-        return results
+        raise ValueError(f"file not found {file_path}")        
 
     with file_path.open("r") as f:
         for _ in range(skip_rows):
@@ -52,39 +57,34 @@ def process_file(file_path, skip_rows, col_indices, transform_func, to_save):
 
     return None
 
-
-oxygen_path_1 = oxygen_dir / "data" / "oxygen_exports_np_2018_aanderaa.csv"
-oxygen_path_2 = oxygen_dir / "data" / "oxygen_exports_np_2018_seabird.csv"
-oxygen_path_3 = oxygen_dir / "data" / "oxygen_exports_np_2018_winkler.csv"
-
-imp1 = process_file(
-    filnam[0],
+imp_aanderaa = process_file(
+    aanderaa_raw_path,
     45,
     [4, -1],
     lambda v: [(v[0] * dbar_to_pascals) / (density * g), v[1] * density * 10 ** (-3)],
-    oxygen_path_1,
+    aanderaa_clean_path,
 )
 
-imp2 = process_file(
-    filnam[1],
+imp_seabird = process_file(
+    seabird_raw_path,
     42,
     [4, -1],
     lambda v: [(v[0] * dbar_to_pascals) / (density * g), v[1] * density * 10 ** (-3)],
-    oxygen_path_2,
+    seabird_clean_path,
 )
 
-imp3 = process_file(
-    filnam[2],
+imp_winkler = process_file(
+    winkler_raw_path,
     39,
     [10, -3],
     lambda v: [v[0], (ml_to_umol * v[1]) * density * 10 ** (-3)],
-    oxygen_path_3,
+    winkler_clean_path,
 )
 
 
-oxygen_1 = np.loadtxt(oxygen_path_1, delimiter=",", skiprows=1)
-oxygen_2 = np.loadtxt(oxygen_path_2, delimiter=",", skiprows=1)
-oxygen_3 = np.loadtxt(oxygen_path_3, delimiter=",", skiprows=1)
+oxygen_aanderaa = np.loadtxt(aanderaa_clean_path, delimiter=",", skiprows=1)
+oxygen_seabird = np.loadtxt(seabird_clean_path, delimiter=",", skiprows=1)
+oxygen_winkler = np.loadtxt(winkler_clean_path, delimiter=",", skiprows=1)
 
 
 def average_dense(data, sections=80):
@@ -139,20 +139,26 @@ def average_sparse(dat, forcedsplit=20):
     return np.array([summarize(b) for b in final_blocks])
 
 
-all_data_shallow = np.concatenate((oxygen_1, oxygen_2, oxygen_3), axis=0)
+all_data_shallow = np.concatenate(
+    (oxygen_aanderaa, oxygen_seabird, oxygen_winkler), axis=0
+)
 all_data_shallow = all_data_shallow[all_data_shallow[:, 0] < 200]
 all_data_shallow = all_data_shallow[all_data_shallow[:, 0].argsort()]
 
 shallow_oxygen = average_dense(all_data_shallow, sections=80)
-deep_oxygen = average_sparse(oxygen_3[oxygen_3[:, 0] > 200])
+deep_oxygen = average_sparse(oxygen_winkler[oxygen_winkler[:, 0] > 200])
 
 mean_oxygen = np.concatenate((shallow_oxygen, deep_oxygen), axis=0)
 mean_oxygen = mean_oxygen[mean_oxygen[:, 0].argsort()]
 
 mean_oxygen_df = pd.DataFrame(
-    mean_oxygen, columns=["depth_[m]", "oxygen_[umol/L]", "oxygen_[umol/L]", "sigma_oxygen_[umol/L]"]
+    mean_oxygen,
+    columns=[
+        "depth_[m]",
+        "oxygen_[umol/L]",
+        "oxygen_[umol/L]",
+        "sigma_oxygen_[umol/L]",
+    ],
 )
 
-
-data_path = oxygen_dir / "data" / "mean_oxygen_exports_np_2018.csv"
-mean_oxygen_df.to_csv(data_path, index=False)
+mean_oxygen_df.to_csv(mean_oxygen_path, index=False)
