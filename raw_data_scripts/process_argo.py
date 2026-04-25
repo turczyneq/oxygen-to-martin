@@ -95,7 +95,7 @@ chla_to_average["date"] = float_data["DATE"]
 chla_to_average["depth_[m]"] = (
     float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
 )
-chla_to_average["chlorophil_[mg/L]"] = float_data["CHLA_ADJUSTED"] / m3_to_L
+chla_to_average["chlorophil_[mg/L]"] = float_data["CHLA_ADJUSTED"] * m3_to_L
 
 chla_to_average = chla_to_average[chla_to_average["chlorophil_[mg/L]"].notna()]
 chla_to_average = chla_to_average.sort_values(by="depth_[m]")

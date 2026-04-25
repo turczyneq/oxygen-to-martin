@@ -1,9 +1,9 @@
 import numpy as np
-import matplotlib.pyplot as plt
 from pathlib import Path
 import matplotlib.colors as mcolors
 import pandas as pd
 from scipy.optimize import curve_fit
+from scipy.integrate import quad
 import json
 
 tableau = list(mcolors.TABLEAU_COLORS)
@@ -15,9 +15,9 @@ path_to_physical_quant = oxygen_dir / "physical_values.json"
 with open(path_to_physical_quant, "r") as file:
     physical_quantities = json.load(file)
 
-g = physical_quantities["gravity_acceleration"]["value"]
-density = physical_quantities["density"]["value"]
+mg_to_umol_C = physical_quantities["mg_to_umol_C"]["value"]
 dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
+chlorophil_activity = physical_quantities["chlorophil_activity"]["value"]
 m3_to_L = physical_quantities["m^3_to_L"]["value"]
 
 
@@ -29,58 +29,182 @@ def approximate_chlorophil(depth, z_top, z_bott, exponent, top_val):
     return np.select(conditions, choices)
 
 
-argo_chlorophil_path = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
+argo_chlorophil_path = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
 argo_chlorophil = pd.read_csv(argo_chlorophil_path)
 
 mean_chlor = (
-    argo_chlorophil["oxygen_[umol/L]"][argo_chlorophil["depth_[m]"] < 60]
+    argo_chlorophil["chlorophil_[mg/L]"][argo_chlorophil["depth_[m]"] < 60]
 ).agg("mean")
+
+lower_bounds = [0, 50, -5, 0]
+upper_bounds = [100, 500, 5, mean_chlor * 10]
 
 fit_values, fit_errors = curve_fit(
     approximate_chlorophil,
-    argo_chlorophil["depth_[m]"],
-    argo_chlorophil["oxygen_[umol/L]"],
+    argo_chlorophil["depth_[m]"].values,
+    argo_chlorophil["chlorophil_[mg/L]"].values,
     p0=[50, 200, 1, mean_chlor],
+    bounds=(lower_bounds, upper_bounds),
 )
 
-print(mean_chlor)
 
-print(fit_values)
+def oxygen_production_int(z_top, depth):
+
+    def chlorophil(z):
+        return approximate_chlorophil(
+            z, fit_values[0], fit_values[1], fit_values[2], fit_values[3]
+        )
+
+    def oxygen_production(z):
+        return chlorophil(z) * chlorophil_activity * mg_to_umol_C
+
+    integral, integral_error = quad(oxygen_production, z_top, depth)
+
+    return integral
 
 
-# def derivative(data):
-#     """
-#     computes derivative of a given data, by fitting a polynomial
+def derivative(df):
+    """
+    computes derivative of a given data, by fitting a polynomial
 
-#     Parameters
-#     ---------
-#     data: np.array
-#         data to compute derivative
+    Parameters
+    ---------
+    df: DataFrame
+        data to compute derivative
 
-#     Returns
-#     --------
-#     np.array
-#         Array [depht, derivative, error of derivative]
-#     """
+    Returns
+    --------
+    tuple
+        float - average depth, float - aproximate derivative, float - derivative error
+    """
 
-#     depths, values = data[:, 0], data[:, 1]
+    depths, values = df["depth_[m]"].values, df["oxygen_[umol/L]"].values
 
-#     if len(depths) % 2 == 0:
-#         raise ValueError("Give odd pionts per derivative estimate")
+    if len(depths) % 2 == 0:
+        raise ValueError("Give odd pionts per derivative estimate")
 
-#     mid_idx = (len(depths)) // 2
-#     z = depths[mid_idx]
-#     x = depths - z
+    mid_idx = (len(depths)) // 2
+    z = depths[mid_idx]
+    x = depths - z
 
-#     coeffs, cov = np.polyfit(x, values, deg=2, cov=True)
+    coeffs, cov = np.polyfit(x, values, deg=2, cov=True)
 
-#     deriv_estimate = coeffs[1]
+    deriv_estimate = coeffs[1]
 
-#     errors = np.sqrt(np.diag(cov))
-#     deriv_error = errors[1]
+    errors = np.sqrt(np.diag(cov))
+    deriv_error = errors[1]
 
-#     return np.array([z, deriv_estimate, deriv_error])
+    return pd.Series(
+        [deriv_estimate, deriv_error],
+        index=["oxygen_derivative_[umol/L_m]", "oxygen_derivative_error_[umol/L_m]"],
+    )
 
+
+def eddy_diffusion(depth):
+    top_depth = 50
+    exponent = 1 / 4.4
+    quiescent = 11 * 10 ** (-6)
+    top_diff = 10 ** (-3)
+    choices = [
+        quiescent * (1 - np.exp(-exponent * (depth)))
+        + top_diff * np.exp(-exponent * (depth)),
+        quiescent,
+    ]
+
+    conditions = [depth < top_depth, depth >= top_depth]
+
+    return np.select(conditions, choices)
+
+
+def compute_carbon_flux(
+    data,
+    points_per_der=7,
+    if_photosynthesis=True,
+    # eddy_diffusion=11 * 10 ** (-6),
+):
+    """
+    Estimates carbon attenuation curve from oxygen data and fits carbon flux at given depth from refference flux
+
+    Parameters
+    ---------
+    TODO
+        oxygen concentration data in the form of [[depth, oxygen concentration],...]
+
+    refference_flux: float
+        carbon flux from which to generate the curve
+
+    refference_depth: float
+        depth of the starting point
+
+    refference_flux_error: float, optional
+        error of flux at starting point
+
+    points_per_der: int, optional
+        how many points to compute local derivative, by fitting
+
+    eddy_diffusion: float, optional
+        value of constant, average eddy diffusion
+
+    Returns
+    --------
+    tuple
+        np.array - array of depth, np.array - array of carbon fluxes, np.array - array of errors of estimates
+    """
+    step_size = points_per_der // 2
+
+    derivatives = pd.DataFrame(
+        [
+            derivative(data[num - step_size : num + step_size + 1])
+            for num in range(step_size, len(data) - step_size)
+        ]
+    )
+
+    # add computed derivatives and their errors, drop firsts and last elements without derivatives
+
+    final_df = data.iloc[step_size:-step_size].reset_index(drop=True).join(derivatives)
+
+    refference_row = final_df.iloc[0]
+
+    if if_photosynthesis:
+        if_phot = 1
+    else:
+        if_phot = 0
+
+    def compute_flux(row):
+        """
+        compute flux from the oxygen and chlorophic concentration
+        """
+        # print(
+        #     refference_row["oxygen_derivative_[umol/L_m]"],
+        #     row["oxygen_derivative_[umol/L_m]"],
+        #     oxygen_production_int(refference_row["depth_[m]"], row["depth_[m]"])[0],
+        # )
+
+        return (
+            eddy_diffusion(refference_row["depth_[m]"])
+            * refference_row["oxygen_derivative_[umol/L_m]"]
+            - eddy_diffusion(row["depth_[m]"]) * row["oxygen_derivative_[umol/L_m]"]
+            - if_phot
+            * oxygen_production_int(refference_row["depth_[m]"], row["depth_[m]"])
+        ) / m3_to_L
+
+    final_df["carbon_flux_[umol/(m2 s)]"] = final_df.apply(compute_flux, axis=1)
+
+    return final_df
+
+
+argo_oxygen_path = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
+argo_oxygen = pd.read_csv(argo_oxygen_path)
+
+carbon_flux = compute_carbon_flux(argo_oxygen)
+
+argo_oxygen_path = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
+argo_oxygen = pd.read_csv(argo_oxygen_path)
+
+carbon_flux_no_phot = compute_carbon_flux(argo_oxygen, if_photosynthesis=False)
+
+argo_flux_path = oxygen_dir / "results" / "carbon_flux_no_phot_argo.csv"
+carbon_flux_no_phot.to_csv(argo_flux_path)
 
 # def carbon_flux_fitted(
 #     data,
