@@ -27,6 +27,24 @@
         "comment": "value computed in raw_data/import_bouman.py from data",
         "reference": "Bouman, H. A., et al. (2018). Photosynthesis-irradiance parameters of marine phytoplankton: synthesis of a global data set. Earth System Science Data, 10(1), 251-266."
     },
+    "photosynthesis_alpha":{
+        "value": 1.0,
+        "units": "(umol_O_2 / hour) / (mg_Chl_a * (umol_photons * m^2 * second))",
+        "comment": "Compare equation 1. Oxygen production per hour, per concentration, per photons. Approximate value, plankton species dependent",
+        "reference": "Yang, X., Liu, L., Yin, Z. et al. Quantifying photosynthetic performance of phytoplankton based on photosynthesis–irradiance response models. Environ Sci Eur 32, 24 (2020). https://doi.org/10.1186/s12302-020-00306-9"
+    },
+    "photosynthesis_max": {
+        "value": 100,
+        "units": "(umol_O_2 / hour) / (mg_Chl_a)",
+        "comment": "Compare equation 1. Maximal production (high lighting) per hour per concentration. Approximate, similar (10% diff) across species.",
+        "reference": "Yang, X., Liu, L., Yin, Z. et al. Quantifying photosynthetic performance of phytoplankton based on photosynthesis–irradiance response models. Environ Sci Eur 32, 24 (2020). https://doi.org/10.1186/s12302-020-00306-9"
+    },
+    "photosynthesis_dark_respiration": {
+        "value": 22,
+        "units": "(umol_O_2 / hour) / (mg_Chl_a)",
+        "comment": "Compare equation 1. Dark consumption (no light) per hour per concentration. Approximate, similar (10% diff) across species.",
+        "reference": "Yang, X., Liu, L., Yin, Z. et al. Quantifying photosynthetic performance of phytoplankton based on photosynthesis–irradiance response models. Environ Sci Eur 32, 24 (2020). https://doi.org/10.1186/s12302-020-00306-9"
+    },
     "mg_to_umol_C": {
         "value": 83.3,
         "units": "umol_C/mg",
