@@ -8,6 +8,7 @@ oxygen_dir = parent_dir.parent
 all_data_files = (oxygen_dir / "data").glob("*.csv")
 
 output_directory = oxygen_dir / "graphics" / "debug_plots"
+output_directory.mkdir(parents=True, exist_ok=True)
 
 fontsize = 9
 plt.rcParams.update(
