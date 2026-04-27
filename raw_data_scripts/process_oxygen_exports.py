@@ -155,7 +155,7 @@ mean_oxygen_df = pd.DataFrame(
     mean_oxygen,
     columns=[
         "depth_[m]",
-        "oxygen_[umol/L]",
+        "sigma_depth_[m]",
         "oxygen_[umol/L]",
         "sigma_oxygen_[umol/L]",
     ],
