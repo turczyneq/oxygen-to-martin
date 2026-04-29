@@ -10,7 +10,14 @@ all_data_files = (oxygen_dir / "data").glob("*.csv")
 output_directory = oxygen_dir / "graphics" / "debug_plots"
 output_directory.mkdir(parents=True, exist_ok=True)
 
-fontsize = 9
+def figheight(num):
+    if num < 5:
+        to_ret = 15
+    else:
+        to_ret = 3 * num
+    return to_ret
+
+fontsize = 12
 plt.rcParams.update(
     {
         "font.family": "serif",
@@ -42,7 +49,7 @@ for file in all_data_files:
 
         y_columns = [c for c in df.columns if c not in special_columns]
 
-        fig, axes = plt.subplots(nrows=len(y_columns), sharex=True)
+        fig, axes = plt.subplots(figsize=(15, figheight(len(y_columns))), nrows=len(y_columns), sharex=True)
         if len(y_columns) == 1:
             axes = [axes]
 

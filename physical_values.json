@@ -25,6 +25,25 @@
         "value": 1e-3,
         "units": "L/m^3"
     },
+    "mW_per_cm^2_to_umol_per_s_m^2": {
+        "value": 83.3,
+        "units": "umol_phot / (m^2 s) / mW / cm^2"
+    },
+    "eddy_surface": {
+        "value": 1e-3,
+        "units": "m^2/s",
+        "reference": "TODO"
+    },
+    "eddy_quiescent": {
+        "value": 11e-6,
+        "units": "m^2/s",
+        "reference": "TODO"
+    },
+    "eddy_attenuation": {
+        "value": 0.227,
+        "units": "m^2/s",
+        "reference": "TODO"
+    },
     "chlorophil_activity": {
         "value": 8.65e-4,
         "units": "mg_C/(mg_Chl_a * s)",
