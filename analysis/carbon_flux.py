@@ -2,7 +2,6 @@ import numpy as np
 from pathlib import Path
 import pandas as pd
 import json
-from scipy.interpolate import UnivariateSpline
 
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
@@ -75,13 +74,11 @@ dz = photosynthesis_df["depth_[m]"].diff()
 ox = photosynthesis_df["oxygen_production_[umol/(m^3_s)]"]
 photosynthesis_df["oxygen_production_accumulated_[umol/(m^2_s)]"] = ox.mul(dz).cumsum()
 
+dz = oxygen_df["depth_[m]"].diff()
+oxygen_df["oxygen_gradient_[umol/m^4]"] = (
+    oxygen_df["oxygen_[umol/m^3]"].diff().mul(1 / dz)
+)
 
-oxygen_spline = UnivariateSpline(
-    oxygen_df["depth_[m]"], oxygen_df["oxygen_[umol/m^3]"], s=1e9
-)
-oxygen_df["oxygen_gradient_[umol/m^4]"] = oxygen_spline.derivative(n=1)(
-    oxygen_df["depth_[m]"]
-)
 
 photosynthesis_df = photosynthesis_df.set_index("depth_[m]")
 oxygen_df = oxygen_df.set_index("depth_[m]")

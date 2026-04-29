@@ -19,7 +19,7 @@ def carbon_flux(row):
         surface_row["eddy_diffusivity_[m^2/s]"]
         * surface_row["oxygen_gradient_[umol/m^4]"]
         - row["eddy_diffusivity_[m^2/s]"] * row["oxygen_gradient_[umol/m^4]"]
-        - 10 ** (-6) * row["oxygen_production_accumulated_[umol/(m^2_s)]"]
+        - 0.048 * row["oxygen_production_accumulated_[umol/(m^2_s)]"]
     )
 
 
@@ -52,7 +52,7 @@ plt.scatter(
     oxygen_flows_df["carbon_flux_[umol/(m^2_s)]"],
     oxygen_flows_df["depth_[m]"],
     c=tableau[0],
-    s=1,
+    s=3,
     rasterized=True,
     label=r"all data of concentration",
 )
@@ -72,12 +72,12 @@ plt.errorbar(
 
 plt.legend(loc=(0.5, 0.3), frameon=False, fontsize=fontsize)
 
-plt.ylim(5, 2200)
-# plt.xlim(0, 330)
+plt.ylim(0, 2200)
+plt.xlim(0, 0.04)
 # plt.yscale("log")
 plt.gca().invert_yaxis()
 
-plt.xlabel(r"oxygen concentration $O_2$ [$\mu\textrm{molO}_2/\textrm{L}$]")
+plt.xlabel(r"carbon flux $\mathcal{F}$ [$\mu\textrm{molC}/\textrm{m}^2\;\textrm{s}$]")
 plt.ylabel(r"depth $z$ [$\textrm{m}$]")
 
 to_save = oxygen_dir / "graphics" / "argo_flux.pdf"
