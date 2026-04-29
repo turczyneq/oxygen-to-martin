@@ -8,8 +8,24 @@ parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 tableau = list(mcolors.TABLEAU_COLORS)
 
-path_of_carbon_flux = oxygen_dir / "results" / "carbon_flux_no_phot_argo.csv"
-carbon_flux = pd.read_csv(path_of_carbon_flux)
+path_of_carbon_flux = oxygen_dir / "data" / "full_analysis_argo.csv"
+oxygen_flows_df = pd.read_csv(path_of_carbon_flux)
+
+surface_row = oxygen_flows_df.iloc[0]
+
+
+def carbon_flux(row):
+    return (
+        surface_row["eddy_diffusivity_[m^2/s]"]
+        * surface_row["oxygen_gradient_[umol/m^4]"]
+        - row["eddy_diffusivity_[m^2/s]"] * row["oxygen_gradient_[umol/m^4]"]
+        - 10 ** (-6) * row["oxygen_production_accumulated_[umol/(m^2_s)]"]
+    )
+
+
+oxygen_flows_df["carbon_flux_[umol/(m^2_s)]"] = oxygen_flows_df.apply(
+    carbon_flux, axis=1
+)
 
 sediment_flux_path = oxygen_dir / "data" / "poc_flux_estapa_2020.csv"
 sediment_flux = pd.read_csv(sediment_flux_path, delimiter=",")
@@ -33,8 +49,8 @@ plt.rcParams.update(
 fig = plt.figure(figsize=(11.7, 11.7 * figure_aspect_ratio))
 
 plt.scatter(
-    carbon_flux["carbon_flux_[umol/(m2 s)]"],
-    carbon_flux["depth_[m]"],
+    oxygen_flows_df["carbon_flux_[umol/(m^2_s)]"],
+    oxygen_flows_df["depth_[m]"],
     c=tableau[0],
     s=1,
     rasterized=True,

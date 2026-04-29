@@ -26,6 +26,7 @@ g = physical_quantities["gravity_acceleration"]["value"]
 density = physical_quantities["density"]["value"]
 dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
 m3_to_L = physical_quantities["m^3_to_L"]["value"]
+mili_to_micro = physical_quantities["mili_to_micro"]["value"]
 
 
 float_data = pd.read_csv(to_read_path)
@@ -38,7 +39,7 @@ all_oxygen_df["date"] = float_data["DATE"]
 all_oxygen_df["depth_[m]"] = (
     float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
 )
-all_oxygen_df["oxygen_[umol/m^3]"] = float_data["DOXY_ADJUSTED"] * m3_to_L
+all_oxygen_df["oxygen_[umol/m^3]"] = float_data["DOXY_ADJUSTED"] * mili_to_micro
 
 all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen_[umol/m^3]"].notna()]
 all_oxygen_df = all_oxygen_df.sort_values(by="depth_[m]")

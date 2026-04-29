@@ -25,6 +25,10 @@
         "value": 1e-3,
         "units": "L/m^3"
     },
+    "mili_to_micro": {
+        "value": 1e3,
+        "units": "mili to micro"
+    },
     "mW_per_cm^2_to_umol_per_s_m^2": {
         "value": 83.3,
         "units": "umol_phot / (m^2 s) / mW / cm^2"
@@ -41,7 +45,7 @@
     },
     "eddy_attenuation": {
         "value": 0.227,
-        "units": "m^2/s",
+        "units": "1/m",
         "reference": "TODO"
     },
     "chlorophil_activity": {
