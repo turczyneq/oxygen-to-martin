@@ -17,6 +17,10 @@
         "value": 1e4,
         "units": "Pa/dbar"
     },
+    "hr_to_s": {
+        "value": 3600,
+        "units": "s/hr"
+    },
     "m^3_to_L": {
         "value": 1e-3,
         "units": "L/m^3"
