@@ -1,69 +1,109 @@
 import numpy as np
 from pathlib import Path
-import matplotlib.colors as mcolors
 import pandas as pd
-from scipy.optimize import curve_fit
-from scipy.integrate import quad
 import json
-
-tableau = list(mcolors.TABLEAU_COLORS)
 
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
+argo_chlorophil_path = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
+argo_oxygen_path = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
 path_to_physical_quant = oxygen_dir / "physical_values.json"
+
 with open(path_to_physical_quant, "r") as file:
     physical_quantities = json.load(file)
 
 mg_to_umol_C = physical_quantities["mg_to_umol_C"]["value"]
 dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
-chlorophil_activity = physical_quantities["chlorophil_activity"]["value"]
 m3_to_L = physical_quantities["m^3_to_L"]["value"]
+hour_to_second = physical_quantities["hr_to_s"]["value"]
+
+sunlight_attenuation = physical_quantities["sunlight_attenuation"]["value"]
+sunlight_constant = physical_quantities["sunlight_constant"]["value"]
+
+photosynthesis_alpha = physical_quantities["photosynthesis_alpha"]["value"]
+photosynthesis_max = physical_quantities["photosynthesis_max"]["value"]
+dark_respiration = physical_quantities["dark_respiration"]["value"]
+
+eddy_surface = physical_quantities["eddy_surface"]["value"]
+eddy_quiescent = physical_quantities["eddy_quiescent"]["value"]
+eddy_attenuation = physical_quantities["eddy_attenuation"]["value"]
+
+photosynthesis_df = pd.read_csv(argo_chlorophil_path)
+oxygen_df = pd.read_csv(argo_oxygen_path)
 
 
-def approximate_chlorophil(depth, z_top, z_bott, exponent, top_val):
-    choices = [top_val, top_val * np.exp(exponent * (z_top - depth)), 0]
-
-    conditions = [depth < z_top, (z_top <= depth) & (depth < z_bott), depth >= z_bott]
-
-    return np.select(conditions, choices)
+def depth_to_sunlight(z):
+    return sunlight_constant * np.exp(-z * sunlight_attenuation)
 
 
-argo_chlorophil_path = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
-argo_chlorophil = pd.read_csv(argo_chlorophil_path)
+photosynthesis_df["sunlight_[umol_phot/(m^2_s)]"] = photosynthesis_df[
+    "depth_[m]"
+].apply(depth_to_sunlight)
 
-mean_chlor = (
-    argo_chlorophil["chlorophil_[mg/L]"][argo_chlorophil["depth_[m]"] < 60]
-).agg("mean")
 
-lower_bounds = [0, 50, -5, 0]
-upper_bounds = [100, 500, 5, mean_chlor * 10]
+def sunlight_and_chlorophil_to_oxygen_production(row):
+    sunlight = row["sunlight_[umol_phot/(m^2_s)]"]
+    chlorophil = row["chla_[mg/L]"]
 
-fit_values, fit_errors = curve_fit(
-    approximate_chlorophil,
-    argo_chlorophil["depth_[m]"].values,
-    argo_chlorophil["chlorophil_[mg/L]"].values,
-    p0=[50, 200, 1, mean_chlor],
-    bounds=(lower_bounds, upper_bounds),
+    # TODO units
+
+    return (
+        (
+            photosynthesis_max
+            * np.tanh(photosynthesis_alpha * sunlight / photosynthesis_max)
+            - dark_respiration
+        )
+        * chlorophil
+        / hour_to_second
+    )
+    # units: [umol/(m^3 s)]
+
+
+photosynthesis_df["oxygen_production_[umol/(m^3_s)]"] = photosynthesis_df.apply(
+    sunlight_and_chlorophil_to_oxygen_production
+)
+
+dz = photosynthesis_df["depth_[m]"].diff()
+ox = photosynthesis_df["oxygen_production_[umol/(m^3_s)]"]
+photosynthesis_df["oxygen_production_accumulated_[umol/(m^2_s)]"] = ox.mul(dz).cumsum()
+
+dz = oxygen_df["depth_[m]"].diff()
+oxygen_df["oxygen_gradient_[umol/m^4]"] = (
+    oxygen_df["oxygen_[umol/m^3]"].diff().mul(1 / dz)
 )
 
 
-def oxygen_production_int(z_top, depth):
+photosynthesis_df = photosynthesis_df.set_index("depth_[m]")
+oxygen_df = oxygen_df.set_index("depth_[m]")
 
-    def chlorophil(z):
-        return approximate_chlorophil(
-            z, fit_values[0], fit_values[1], fit_values[2], fit_values[3]
-        )
+# union of both depth indexes
+idx = photosynthesis_df.index.union(oxygen_df.index)
 
-    def oxygen_production(z):
-        return chlorophil(z) * chlorophil_activity * mg_to_umol_C
+# reindex both to the union
+photosynthesis_df = photosynthesis_df.reindex(idx)
+oxygen_df = oxygen_df.reindex(idx)
 
-    integral, integral_error = quad(oxygen_production, z_top, depth)
+oxygen_flows_df = pd.merge(
+    photosynthesis_df, oxygen_df, left_index=True, right_index=True, how="outer"
+)
+oxygen_flows_df = (
+    oxygen_flows_df.sort_index().interpolate(method="index").ffill().bfill()
+)
 
-    return integral
+
+def eddy_diffusivity_from_depth(z):
+    return eddy_surface * np.exp(-eddy_attenuation * z) + eddy_quiescent
 
 
-def derivative(df):
+oxygen_flows_df["eddy_diffusivity_[m^2/s]"] = oxygen_flows_df["depth_[m]"].apply(
+    eddy_diffusivity_from_depth
+)
+
+raise NotImplementedError
+
+
+def derivative(oxygen_flows_df):
     """
     computes derivative of a given data, by fitting a polynomial
 
@@ -78,7 +118,10 @@ def derivative(df):
         float - average depth, float - aproximate derivative, float - derivative error
     """
 
-    depths, values = df["depth_[m]"].values, df["oxygen_[umol/L]"].values
+    depths, values = (
+        oxygen_flows_df["depth_[m]"].values,
+        oxygen_flows_df["oxygen_[umol/L]"].values,
+    )
 
     if len(depths) % 2 == 0:
         raise ValueError("Give odd pionts per derivative estimate")
@@ -193,15 +236,12 @@ def compute_carbon_flux(
     return final_df
 
 
-argo_oxygen_path = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
-argo_oxygen = pd.read_csv(argo_oxygen_path)
-
-carbon_flux = compute_carbon_flux(argo_oxygen)
+carbon_flux = compute_carbon_flux(oxygen_df)
 
 argo_oxygen_path = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
-argo_oxygen = pd.read_csv(argo_oxygen_path)
+oxygen_df = pd.read_csv(argo_oxygen_path)
 
-carbon_flux_no_phot = compute_carbon_flux(argo_oxygen, if_photosynthesis=False)
+carbon_flux_no_phot = compute_carbon_flux(oxygen_df, if_photosynthesis=False)
 
 argo_flux_path = oxygen_dir / "results" / "carbon_flux_no_phot_argo.csv"
 carbon_flux_no_phot.to_csv(argo_flux_path)
