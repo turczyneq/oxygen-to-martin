@@ -31,7 +31,7 @@
         "comment": "value computed in raw_data/import_bouman.py from data",
         "reference": "Bouman, H. A., et al. (2018). Photosynthesis-irradiance parameters of marine phytoplankton: synthesis of a global data set. Earth System Science Data, 10(1), 251-266."
     },
-    "photosynthesis_alpha":{
+    "photosynthesis_alpha": {
         "value": 1.0,
         "units": "(umol_O_2 / hour) / (mg_Chl_a * (umol_photons * m^2 * second))",
         "comment": "Compare equation 1. Oxygen production per hour, per concentration, per photons. Approximate value, plankton species dependent",
@@ -53,6 +53,17 @@
         "value": 83.3,
         "units": "umol_C/mg",
         "comment": "molar mass, C = 12 g / mol_C, so 1/C = 83.3 umol_C / mg"
+    },
+    "sunlight_attenuation": {
+        "value": 0.05,
+        "units": "m",
+        "reference": "Paulson, C. A., & Simpson, J. J. (1977). Irradiance measurements in the upper ocean. Journal of Physical Oceanography, 7(6), 952-956.",
+        "comment": "zeta_2 = 20m"
+    },
+    "sunlight_constant": {
+        "value": 10,
+        "units": "mW / cm^2",
+        "reference": "Paulson, C. A., & Simpson, J. J. (1977). Irradiance measurements in the upper ocean. Journal of Physical Oceanography, 7(6), 952-956.",
+        "comment": "based on deeper water values. near-surface effect ignored"
     }
-
 }
