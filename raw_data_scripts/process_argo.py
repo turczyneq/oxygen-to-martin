@@ -38,14 +38,14 @@ all_oxygen_df["date"] = float_data["DATE"]
 all_oxygen_df["depth_[m]"] = (
     float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
 )
-all_oxygen_df["oxygen_[umol/L]"] = float_data["DOXY_ADJUSTED"]
+all_oxygen_df["oxygen_[umol/m^3]"] = float_data["DOXY_ADJUSTED"] * m3_to_L
 
-all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen_[umol/L]"].notna()]
+all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen_[umol/m^3]"].notna()]
 all_oxygen_df = all_oxygen_df.sort_values(by="depth_[m]")
 
 all_oxygen_df.to_csv(to_save_all_oxygen_path, index=False)
 
-to_average = all_oxygen_df[["depth_[m]", "oxygen_[umol/L]"]]
+to_average = all_oxygen_df[["depth_[m]", "oxygen_[umol/m^3]"]]
 
 
 def average_dense(df, sections=80):
@@ -81,8 +81,8 @@ df_to_save = pd.DataFrame()
 
 df_to_save["depth_[m]"] = oxygen_df_averaged[("depth_[m]", "mean")]
 df_to_save["sigma_depth_[m]"] = oxygen_df_averaged[("depth_[m]", "sem")]
-df_to_save["oxygen_[umol/L]"] = oxygen_df_averaged[("oxygen_[umol/L]", "mean")]
-df_to_save["sigma_oxygen_[umol/L]"] = oxygen_df_averaged[("oxygen_[umol/L]", "sem")]
+df_to_save["oxygen_[umol/m^3]"] = oxygen_df_averaged[("oxygen_[umol/m^3]", "mean")]
+df_to_save["sigma_oxygen_[umol/m^3]"] = oxygen_df_averaged[("oxygen_[umol/m^3]", "sem")]
 
 
 df_to_save.to_csv(to_save_mean_oxy, index=False)
@@ -95,9 +95,9 @@ chla_to_average["date"] = float_data["DATE"]
 chla_to_average["depth_[m]"] = (
     float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
 )
-chla_to_average["chlorophil_[mg/L]"] = float_data["CHLA_ADJUSTED"] * m3_to_L
+chla_to_average["chlorophil_[mg/m^3]"] = float_data["CHLA_ADJUSTED"]
 
-chla_to_average = chla_to_average[chla_to_average["chlorophil_[mg/L]"].notna()]
+chla_to_average = chla_to_average[chla_to_average["chlorophil_[mg/m^3]"].notna()]
 chla_to_average = chla_to_average.sort_values(by="depth_[m]")
 
 
@@ -111,8 +111,8 @@ chla_to_save = pd.DataFrame()
 
 chla_to_save["depth_[m]"] = chla_averaged[("depth_[m]", "mean")]
 chla_to_save["sigma_depth_[m]"] = chla_averaged[("depth_[m]", "sem")]
-chla_to_save["chlorophil_[mg/L]"] = chla_averaged[("chlorophil_[mg/L]", "mean")]
-chla_to_save["sigma_chlorophil_[mg/L]"] = chla_averaged[("chlorophil_[mg/L]", "sem")]
+chla_to_save["chlorophil_[mg/m^3]"] = chla_averaged[("chlorophil_[mg/m^3]", "mean")]
+chla_to_save["sigma_chlorophil_[mg/m^3]"] = chla_averaged[("chlorophil_[mg/m^3]", "sem")]
 
 chla_to_save.to_csv(to_save_mean_chla, index=False)
 

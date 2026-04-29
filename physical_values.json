@@ -33,7 +33,7 @@
     },
     "photosynthesis_alpha":{
         "value": 1.0,
-        "units": "(umol_O_2 / hour) / (mg_Chl_a * (umol_photons * m^2 * second))",
+        "units": "(umol_O_2 / hour) / (mg_Chl_a * (umol_photons / (m^2 * second)))",
         "comment": "Compare equation 1. Oxygen production per hour, per concentration, per photons. Approximate value, plankton species dependent",
         "reference": "Yang, X., Liu, L., Yin, Z. et al. Quantifying photosynthetic performance of phytoplankton based on photosynthesis–irradiance response models. Environ Sci Eur 32, 24 (2020). https://doi.org/10.1186/s12302-020-00306-9"
     },

@@ -44,7 +44,7 @@ photosynthesis_df["sunlight_[umol_phot/(m^2_s)]"] = photosynthesis_df[
 
 def sunlight_and_chlorophil_to_oxygen_production(row):
     sunlight = row["sunlight_[umol_phot/(m^2_s)]"]
-    chlorophil = row["chla_[mg/L]"]
+    chlorophil = row["chlorophil_[mg/m^3]"]
 
     # TODO units
 
