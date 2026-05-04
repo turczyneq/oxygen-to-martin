@@ -3,6 +3,9 @@ from pathlib import Path
 import pandas as pd
 import json
 
+import sb_to_pint
+import pint
+
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
@@ -21,66 +24,24 @@ mean_oxygen_path = oxygen_dir / "data" / "mean_oxygen_exports_np_2018.csv"
 with open(path_to_physical_quant, "r") as file:
     physical_quantities = json.load(file)
 
-g = physical_quantities["gravity_acceleration"]["value"]
-density = physical_quantities["density"]["value"]
-ml_to_umol = physical_quantities["ml_to_umol_O2"]["value"]
-dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
+ureg = pint.get_application_registry()
 
-def process_file(file_path, skip_rows, col_indices, transform_func, to_save):
-    results = []
-    if not file_path.exists():
-        raise ValueError(f"file not found {file_path}")        
+water_density = physical_quantities["density"]["value"] * ureg(physical_quantities["density"]["units"])
+g = ureg.g0 # standard_gravity
 
-    with file_path.open("r") as f:
-        for _ in range(skip_rows):
-            next(f, None)
+imp_aanderaa = sb_to_pint.pint_from_sb_path(aanderaa_raw_path)
+imp_aanderaa["oxygen"] = imp_aanderaa["oxygen_kg"] * water_density
+imp_aanderaa["depth"] = (imp_aanderaa["pressure"] / (water_density  * g)).pint.to('m')
 
-        for line in f:
-            parts = [p.strip() for p in line.split(",")]
+raise NotImplementedError
 
-            try:
-                actual_indices = [i if i >= 0 else len(parts) + i for i in col_indices]
+imp_seabird = sb_to_pint.pint_from_sb_path(aanderaa_raw_path)
+imp_seabird = imp_seabird[["depth","oxygen_kg"]]
 
-                if all(0 <= i < len(parts) for i in actual_indices):
-                    vals = [float(parts[i]) for i in actual_indices]
-                    results.append(transform_func(vals))
-            except ValueError:
-                continue
+imp_winkler = sb_to_pint.pint_from_sb_path(winkler_raw_path)
+imp_winkler = imp_winkler[["depth","oxygen_kg"]]
 
-    data = np.array(sorted(results, key=lambda x: x[0]))
-
-    data = data[data[:, 0] > 0]
-    data = data[data[:, 1] > 0]
-
-    df = pd.DataFrame(data, columns=["depth_[m]", "oxygen_[umol/L]"])
-    df.to_csv(to_save, index=False)
-
-    return None
-
-imp_aanderaa = process_file(
-    aanderaa_raw_path,
-    45,
-    [4, -1],
-    lambda v: [(v[0] * dbar_to_pascals) / (density * g), v[1] * density * 10 ** (-3)],
-    aanderaa_clean_path,
-)
-
-imp_seabird = process_file(
-    seabird_raw_path,
-    42,
-    [4, -1],
-    lambda v: [(v[0] * dbar_to_pascals) / (density * g), v[1] * density * 10 ** (-3)],
-    seabird_clean_path,
-)
-
-imp_winkler = process_file(
-    winkler_raw_path,
-    39,
-    [10, -3],
-    lambda v: [v[0], (ml_to_umol * v[1]) * density * 10 ** (-3)],
-    winkler_clean_path,
-)
-
+pd.read_csv()
 
 oxygen_aanderaa = np.loadtxt(aanderaa_clean_path, delimiter=",", skiprows=1)
 oxygen_seabird = np.loadtxt(seabird_clean_path, delimiter=",", skiprows=1)
