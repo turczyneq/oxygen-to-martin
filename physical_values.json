@@ -39,7 +39,7 @@
         "reference": "TODO"
     },
     "eddy_quiescent": {
-        "value": 11e-6,
+        "value": 6e-6,
         "units": "m^2/s",
         "reference": "TODO"
     },
@@ -71,12 +71,7 @@
         "units": "(umol_O_2 / hour) / (mg_Chl_a)",
         "comment": "Compare equation 1. Dark consumption (no light) per hour per concentration. Approximate, similar (10% diff) across species.",
         "reference": "Yang, X., Liu, L., Yin, Z. et al. Quantifying photosynthetic performance of phytoplankton based on photosynthesis–irradiance response models. Environ Sci Eur 32, 24 (2020). https://doi.org/10.1186/s12302-020-00306-9"
-    },
-    "mg_to_umol_C": {
-        "value": 83.3,
-        "units": "umol_C/mg",
-        "comment": "molar mass, C = 12 g / mol_C, so 1/C = 83.3 umol_C / mg"
-    },
+    },    
     "sunlight_attenuation": {
         "value": 0.05,
         "units": "m",
