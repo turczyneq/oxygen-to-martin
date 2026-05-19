@@ -4,7 +4,7 @@ While searching literature many quantities have variety of representations
 
 | Quantity                        | Abbreviations | SI units       | alt units           |                         |                           |                         | comments                 |
 |---------------------------------|---------------|----------------|---------------------|-------------------------|---------------------------|-------------------------|--------------------------|
-| Net primary production          | NPP           | 3 ug / (m^2 s) | 100 gC / (m^2 yr)   | 23 mmol / (m^2 day)     | 0.23 umole / (m^2 second) |                         | (mw = 12u)               |
+| Net primary production          | NPP           | 3 ug / (m^2 s) | 100 gC / (m^2 yr)   | 23 mmol / (m^2 day)     | 0.23 umole / (m^2 second) | 270 mg / (m^2 day)      | (mw = 12u)               |
 | Particulate organic carbon      | POC           |                |                     |                         |                           |                         |                          |
 |                                 |               |                |                     |                         |                           |                         |                          |
 | Oxygen concentration            | DOXY          | 156 mmol / m^3 | 5 mg / L            | 156 umole / L           | 3 mL / L                  |                         | (mw = 36u)               |
