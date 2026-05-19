@@ -39,7 +39,7 @@
         "reference": "TODO"
     },
     "eddy_quiescent": {
-        "value": 6e-6,
+        "value": 11e-6,
         "units": "m^2/s",
         "reference": "TODO"
     },

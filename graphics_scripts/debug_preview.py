@@ -54,7 +54,7 @@ for file in all_data_files:
             axes = [axes]
 
         rasterize = False
-        if len(df) > 5000:
+        if len(df) > 500:
             rasterize = True
 
         for c, ax in zip(y_columns, axes):
@@ -76,7 +76,7 @@ for file in all_data_files:
                 ax.set_xlabel(x_name + " " + x_units)
 
         plt.tight_layout()
-        plt.savefig(output_directory / (file.stem + ".pdf"))
+        plt.savefig(output_directory / (file.stem + ".pdf"), dpi = 300)
 
     except Exception as e:
         print(f"Error while debugging: {file.name}")
