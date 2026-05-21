@@ -18,12 +18,14 @@ INPUT_FILE_ARGO = HERE / "data" / "all_oxygen_argo_np.csv"
 
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
+BIN_SIZE = 15
+
 # =========================
 # Figure settings
 # =========================
 
 FIGURE_WIDTH = 3.3
-FIGURE_HEIGHT = 7
+FIGURE_HEIGHT = 5
 
 plt.style.use(STYLE_FILE)
 plt.rcParams.update({"lines.marker": ""})
@@ -44,8 +46,7 @@ df_w["PI"] = "Winkler"
 
 df = pd.concat([df_a, df_s, df_w])
 
-
-df_argo["depth_bin"] = 10 * ((df_argo["depth_[m]"] / 10).round())
+df_argo["depth_bin"] = BIN_SIZE * ((df_argo["depth_[m]"] / BIN_SIZE).round())
 df_averaged = df_argo.groupby("depth_bin")[
     ["depth_[m]", "oxygen_[umol/m^3]", "depth_bin"]
 ].apply("mean")
@@ -67,7 +68,7 @@ ax_left.scatter(
     s=0.1,
     color="C0",
     rasterized=True,
-    label=r"Aanderaa \textit{et al}",
+    label=r"Aanderaa",
 )
 
 ax_left.scatter(
@@ -76,7 +77,7 @@ ax_left.scatter(
     s=0.1,
     color="C2",
     rasterized=True,
-    label=r"Seabird \textit{et al}",
+    label=r"Seabird",
 )
 
 ax_left.scatter(
@@ -85,7 +86,7 @@ ax_left.scatter(
     s=0.1,
     color="C1",
     rasterized=True,
-    label=r"Winkler \textit{et al}",
+    label=r"Winkler",
 )
 
 
@@ -126,9 +127,10 @@ for i in range(len(left_handles.legend_handles)):
 for i in range(len(right_handles.legend_handles)):
     right_handles.legend_handles[i]._sizes = [5**2]
 
-ax_left.set_xlim([0, 400])
-ax_right.set_xlim([0, 400])
+ax_left.set_xlim([0, 440])
+ax_right.set_xlim([0, 440])
 
+fig.set_constrained_layout_pads(wspace=0)
 
 plt.savefig(OUTPUT_FILE, dpi=300)
 
