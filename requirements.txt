@@ -4,3 +4,4 @@ numpy
 oneargopy
 cmocean
 scipy
+pint_pandas

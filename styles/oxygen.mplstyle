@@ -1,5 +1,5 @@
 # Font
-font.family : Times
+font.family : serif
 text.usetex : True
 axes.labelsize : 9
 xtick.labelsize : 9
