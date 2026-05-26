@@ -10,32 +10,37 @@ input()
 from oneargopy.OneArgo import Argo
 from pathlib import Path
 import pandas as pd
-import json
 
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
-path_to_physical_quant = oxygen_dir / "physical_values.json"
-output_path = oxygen_dir / "raw_data" / "argo_2026.csv"
-
-with open(path_to_physical_quant, "r") as file:
-    physical_quantities = json.load(file)
-
-g = physical_quantities["gravity_acceleration"]["value"]
-density = physical_quantities["density"]["value"]
-dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
-m3_to_L = physical_quantities["m^3_to_L"]["value"]
+output_path_papa = oxygen_dir / "raw_data" / "argo_papa_2026.csv"
+output_path_aloha = oxygen_dir / "raw_data" / "argo_aloha_2026.csv"
 
 # import and save ARGO float data
 
 argo = Argo()
 
-profiles_np = argo.select_profiles(
-    lon_lim=[-145, -142], lat_lim=[49, 51], start_date="2018-01-01", type="bgc"
+profiles_papa = argo.select_profiles(
+    lon_lim=[-147, -143],
+    lat_lim=[48, 52],
+    start_date="2018-01-01",
+    type="bgc",
 )
 
-float_data = argo.load_float_data(profiles_np, ["PRES", "DOXY", "CHLA"])
+profiles_aloha = argo.select_profiles(
+    lon_lim=[-160, -156],
+    lat_lim=[20, 25],
+    start_date="2018-01-01",
+    type="bgc",
+)
 
-float_data.to_csv(output_path, index=False)
+float_data_papa = argo.load_float_data(profiles_papa, ["PRES", "DOXY"])
+float_data_papa.to_csv(output_path_papa, index=False)
 
-print("Saved float data")
+print("Saved float data from PAPA station")
+
+float_data_aloha = argo.load_float_data(profiles_aloha, ["PRES", "DOXY"])
+float_data_aloha.to_csv(output_path_aloha, index=False)
+
+print("Saved float data from ALOHA station")

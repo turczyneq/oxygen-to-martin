@@ -13,7 +13,7 @@ def degrees_to_utm(lat_list, lon_list, zone_number):
     norhtings = []
 
     for lat, lon in zip(lat_list, lon_list):
-        print(lat,lon)
+        # print(lat,lon)
         easting, northing = tmp_projection(longitude=lon, latitude=lat)
         eastings.append(easting)
         norhtings.append(northing)

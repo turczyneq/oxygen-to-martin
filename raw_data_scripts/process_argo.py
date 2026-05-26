@@ -2,119 +2,102 @@
 This scirpt processes ARGO data from raw file to a clean file.
 """
 
-from oneargopy.OneArgo import Argo
 from pathlib import Path
 import pandas as pd
 import json
+from lat_lon_to_utm import degrees_to_utm
+import pint
+import pint_pandas
+import pint_csv
 
-parent_dir = Path(__file__).parent
-oxygen_dir = parent_dir.parent
+HERE = Path(__file__).parent.parent
 
-path_to_physical_quant = oxygen_dir / "physical_values.json"
+INPUT_FILE_CONSTANTS = HERE / "physical_values.json"
 
-to_read_path = oxygen_dir / "raw_data" / "argo_2026.csv"
+INPUT_FILE_PAPA = HERE / "raw_data" / "argo_papa_2026.csv"
+INPUT_FILE_ALOHA = HERE / "raw_data" / "argo_aloha_2026.csv"
 
-to_save_all_cholorophi_path = oxygen_dir / "data" / "all_chlorophil_argo_np.csv"
-to_save_all_oxygen_path = oxygen_dir / "data" / "all_oxygen_argo_np.csv"
-to_save_mean_oxy = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
-to_save_mean_chla = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
+OUTPUT_FILE_LOCATION = HERE / "data"
 
-with open(path_to_physical_quant, "r") as file:
+with open(INPUT_FILE_CONSTANTS, "r") as file:
     physical_quantities = json.load(file)
 
-g = physical_quantities["gravity_acceleration"]["value"]
-density = physical_quantities["density"]["value"]
-dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
-m3_to_L = physical_quantities["m^3_to_L"]["value"]
-mili_to_micro = physical_quantities["mili_to_micro"]["value"]
+
+def from_constants(name):
+    return physical_quantities[name]["value"]
 
 
-float_data = pd.read_csv(to_read_path)
+ureg = pint.get_application_registry()
 
-# convert pressure to depth, and save only depth, oxygen and date
-
-all_oxygen_df = pd.DataFrame()
-
-all_oxygen_df["date"] = float_data["DATE"]
-all_oxygen_df["depth_[m]"] = (
-    float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
+water_density = physical_quantities["density"]["value"] * ureg(
+    physical_quantities["density"]["units"]
 )
-all_oxygen_df["oxygen_[umol/m^3]"] = float_data["DOXY_ADJUSTED"] * mili_to_micro
+g = ureg.g0
 
-all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen_[umol/m^3]"].notna()]
-all_oxygen_df = all_oxygen_df.sort_values(by="depth_[m]")
+STATIONS = {
+    "aloha": {"file": INPUT_FILE_ALOHA, "utm_zone": 4, "lat": 22.75, "lon": -158},
+    "papa": {"file": INPUT_FILE_PAPA, "utm_zone": 6, "lat": 50.1, "lon": -144.9},
+}
 
-all_oxygen_df.to_csv(to_save_all_oxygen_path, index=False)
+# convert pressure to depth, and save only depth, oxygen, date and location
 
-to_average = all_oxygen_df[["depth_[m]", "oxygen_[umol/m^3]"]]
+for key, station in STATIONS.items():
 
+    float_data = pd.read_csv(station["file"])
 
-def average_dense(df, sections=80):
-    """
-    Average data frame with given amount of sections and compute standard deviation of the mean
+    all_oxygen_df = pd.DataFrame()
 
-    Parameters
-    ---------
-    df: DataFrame
-        data to average
+    all_oxygen_df["float_id [No Unit]"] = (
+        float_data["WMOID"].astype(str) + "_" + float_data["CYCLE_NUMBER"].astype(str)
+    )
 
-    sections: int
-        how many sections to average
+    all_oxygen_df["eastings [m]"], all_oxygen_df["norhtings [m]"] = degrees_to_utm(
+        lat_list=float_data["LATITUDE"],
+        lon_list=float_data["LONGITUDE"],
+        zone_number=station["utm_zone"],
+    )
 
-    Returns
-    --------
-    DataFrame
-        ["PRES_ADJUSTED", "DOXY_ADJUSTED"]
-        [["mean", "sem"], ["mean", "sem"]]
-    """
+    all_oxygen_df["station_lat [No Unit]"] = station["lat"]
+    all_oxygen_df["station_lon [No Unit]"] = station["lon"]
 
-    df = df.copy()
-    df["bin"] = pd.qcut(df["depth_[m]"], q=sections)
+    station_easting, station_northing = degrees_to_utm(
+        lat_list=[station["lat"]],
+        lon_list=[station["lon"]],
+        zone_number=station["utm_zone"],
+    )
 
-    stats = df.groupby("bin", observed=False).agg(["mean", "sem"])
+    all_oxygen_df["eastings_wrt_station [m]"] = (
+        all_oxygen_df["eastings [m]"] - station_easting[0]
+    )
+    all_oxygen_df["norhtings_wrt_station [m]"] = (
+        all_oxygen_df["norhtings [m]"] - station_northing[0]
+    )
 
-    return stats
+    all_oxygen_df["zone [No Unit]"] = station["utm_zone"]
+    all_oxygen_df["date [No Unit]"] = float_data["DATE"]
 
+    all_oxygen_df = pint_csv.to_pint_quantities(all_oxygen_df)
 
-oxygen_df_averaged = average_dense(to_average, sections=200)
+    all_oxygen_df["depth"] = (
+        (float_data["PRES_ADJUSTED"].astype("pint[dbar]")) / (g * water_density)
+    ).pint.to("m")
 
-df_to_save = pd.DataFrame()
+    all_oxygen_df["oxygen"] = (
+        float_data["DOXY_ADJUSTED"].astype("pint[mmol/(m^3)]")
+    ).pint.to("umol/(m^3)")
 
-df_to_save["depth_[m]"] = oxygen_df_averaged[("depth_[m]", "mean")]
-df_to_save["sigma_depth_[m]"] = oxygen_df_averaged[("depth_[m]", "sem")]
-df_to_save["oxygen_[umol/m^3]"] = oxygen_df_averaged[("oxygen_[umol/m^3]", "mean")]
-df_to_save["sigma_oxygen_[umol/m^3]"] = oxygen_df_averaged[("oxygen_[umol/m^3]", "sem")]
+    all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen"].notna()]
 
+    all_oxygen_df = all_oxygen_df[
+        ((
+            all_oxygen_df["eastings_wrt_station"] ** 2
+            + all_oxygen_df["norhtings_wrt_station"] ** 2
+        )
+        ** (1 / 2))
+        < (100 * ureg("km"))
+    ]
 
-df_to_save.to_csv(to_save_mean_oxy, index=False)
+    # all_oxygen_df = all_oxygen_df.sort_values(by="depth")
 
-# convert pressure to depht and save bin averaged chlorophyl data
-
-chla_to_average = pd.DataFrame()
-
-chla_to_average["date"] = float_data["DATE"]
-chla_to_average["depth_[m]"] = (
-    float_data["PRES_ADJUSTED"] * dbar_to_pascals / (g * density)
-)
-chla_to_average["chlorophil_[mg/m^3]"] = float_data["CHLA_ADJUSTED"]
-
-chla_to_average = chla_to_average[chla_to_average["chlorophil_[mg/m^3]"].notna()]
-chla_to_average = chla_to_average.sort_values(by="depth_[m]")
-
-
-chla_to_average.to_csv(to_save_all_cholorophi_path, index=False)
-
-chla_to_average = chla_to_average.drop(columns=["date"])
-
-chla_averaged = average_dense(chla_to_average, sections=200)
-
-chla_to_save = pd.DataFrame()
-
-chla_to_save["depth_[m]"] = chla_averaged[("depth_[m]", "mean")]
-chla_to_save["sigma_depth_[m]"] = chla_averaged[("depth_[m]", "sem")]
-chla_to_save["chlorophil_[mg/m^3]"] = chla_averaged[("chlorophil_[mg/m^3]", "mean")]
-chla_to_save["sigma_chlorophil_[mg/m^3]"] = chla_averaged[("chlorophil_[mg/m^3]", "sem")]
-
-chla_to_save.to_csv(to_save_mean_chla, index=False)
-
-print("Saved clean data")
+    save_path = OUTPUT_FILE_LOCATION / f"argo_{key}.csv"
+    pint_csv.pint_pandas_to_csv(all_oxygen_df, save_path)
