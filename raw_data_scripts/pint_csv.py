@@ -29,7 +29,7 @@ def pint_pandas_from_csv(file_path):
     return to_pint_quantities(pd.read_csv(file_path))
 
 
-def pint_pandas_to_csv(df_pint, file_path):
+def pint_pandas_to_csv(df_pint, file_path, index=False):
     ureg = pint.get_application_registry()
     ureg.default_format = "~C"
     df_deq = df_pint.pint.dequantify()
@@ -37,7 +37,7 @@ def pint_pandas_to_csv(df_pint, file_path):
         f"{n} [{u.replace('**','^')}]" if u != "" else f"{n}" for n, u in df_deq.columns
     ]
     # print(df_deq.columns)
-    df_deq.to_csv(file_path)
+    df_deq.to_csv(file_path, index=index)
 
 
 if __name__ == "__main__":

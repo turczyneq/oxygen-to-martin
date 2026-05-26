@@ -89,15 +89,17 @@ for key, station in STATIONS.items():
     all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen"].notna()]
 
     all_oxygen_df = all_oxygen_df[
-        ((
-            all_oxygen_df["eastings_wrt_station"] ** 2
-            + all_oxygen_df["norhtings_wrt_station"] ** 2
+        (
+            (
+                all_oxygen_df["eastings_wrt_station"] ** 2
+                + all_oxygen_df["norhtings_wrt_station"] ** 2
+            )
+            ** (1 / 2)
         )
-        ** (1 / 2))
         < (100 * ureg("km"))
     ]
 
     # all_oxygen_df = all_oxygen_df.sort_values(by="depth")
 
     save_path = OUTPUT_FILE_LOCATION / f"argo_{key}.csv"
-    pint_csv.pint_pandas_to_csv(all_oxygen_df, save_path)
+    pint_csv.pint_pandas_to_csv(all_oxygen_df, save_path, index=False)
