@@ -37,8 +37,8 @@ profiles_aloha = argo.select_profiles(
 )
 
 profiles_papso = argo.select_profiles(
-    lon_lim=[-20, -14],
-    lat_lim=[47, 53],
+    lon_lim=[-19, -16],
+    lat_lim=[48, 52],
     start_date="2018-01-01",
     type="bgc",
 )
