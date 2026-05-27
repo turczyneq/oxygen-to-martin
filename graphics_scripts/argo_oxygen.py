@@ -2,75 +2,70 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 import matplotlib.colors as mcolors
 import pandas as pd
+import pint_csv
 
-parent_dir = Path(__file__).parent
-oxygen_dir = parent_dir.parent
-tableau = list(mcolors.TABLEAU_COLORS)
+HERE = Path(__file__).resolve().parent.parent
 
-path_of_all_argo = oxygen_dir / "data" / "all_oxygen_argo_np.csv"
-oxygen_argo_all = pd.read_csv(path_of_all_argo)
+INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_aloha.csv"
+INPUT_FILE_ARGO_PAPA = HERE / "data" / "argo_papa.csv"
 
-path_of_average_argo = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
-oxygen_argo_averaged = pd.read_csv(path_of_average_argo)
+STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
+TABLEAU = list(mcolors.TABLEAU_COLORS)
 
-fontsize = 20
-marker_size = 10
-figure_aspect_ratio = 1
+STATIONS = {
+    "aloha": INPUT_FILE_ARGO_ALOHA,
+    "papa": INPUT_FILE_ARGO_PAPA,
+}
 
-plt.rcParams.update(
-    {
-        "font.family": "serif",
-        "text.usetex": True,
-        "axes.labelsize": fontsize,
-        "xtick.labelsize": fontsize,
-        "ytick.labelsize": fontsize,
-        "lines.markeredgecolor": "black",
-        "lines.markersize": 4,
-        "lines.markeredgewidth": 0.8,
-    }
-)
-fig = plt.figure(figsize=(11.7, 11.7 * figure_aspect_ratio))
+FIGURE_WIDTH = 10
+FIGURE_HEIGHT = 6
 
-plt.scatter(
-    oxygen_argo_all["oxygen_[umol/L]"],
-    oxygen_argo_all["depth_[m]"],
-    c=tableau[0],
-    s=1,
-    rasterized=True,
-    label=r"all data of concentration"
-)
+plt.style.use(STYLE_FILE)
+plt.rcParams.update({"lines.marker": ""})
 
-plt.plot(
-    oxygen_argo_averaged["oxygen_[umol/L]"],
-    oxygen_argo_averaged["depth_[m]"],
-    c=tableau[3],
-    lw=3,
-    zorder=1,
-)
+fig = plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
 
-plt.errorbar(
-    oxygen_argo_averaged["oxygen_[umol/L]"],
-    oxygen_argo_averaged["depth_[m]"],
-    xerr=oxygen_argo_averaged["sigma_oxygen_[umol/L]"],
-    yerr=oxygen_argo_averaged["sigma_depth_[m]"],
-    c=tableau[3],
-    # s=5,
-    fmt="o",
-    label=r"mean concentration",
-    # ec="k",
-    zorder=2,
-)
+n = 0
+for key, station_path in STATIONS.items():
 
-plt.legend(loc=(0.5, 0.3), frameon=False, fontsize=fontsize)
+    station = pint_csv.pint_pandas_from_csv(station_path)
 
-plt.ylim(5, 2200)
-plt.xlim(0, 330)
+    plt.scatter(
+        station["depth"].astype(float),
+        station["oxygen"].astype(float),
+        c=TABLEAU[n],
+        s=2,
+        rasterized=True,
+        label=f"all data, station {key}",
+    )
+
+    station["bin"] = pd.qcut(station["depth"], q=70)
+    average_station = pd.DataFrame()
+    average_station = (
+        station[["bin", "depth", "oxygen"]].groupby("bin", observed=False).agg("mean")
+    )
+
+    plt.plot(
+        average_station["depth"].astype(float),
+        average_station["oxygen"].astype(float),
+        c=TABLEAU[-n-1],
+        label=f"average, station {key}",
+        lw=3,
+        zorder=1,
+    )
+
+    n += 1
+
+plt.legend(loc=(0.7, 0.7))
+
+plt.xlim(5, 2000)
+plt.ylim(0, 330000)
 # plt.yscale("log")
-plt.gca().invert_yaxis()
+# plt.gca().invert_yaxis()
 
-plt.xlabel(r"oxygen concentration $O_2$ [$\mu\textrm{molO}_2/\textrm{L}$]")
-plt.ylabel(r"depth $z$ [$\textrm{m}$]")
+plt.ylabel(r"oxygen concentration $O_2$ [$\mu\textrm{molO}_2/\textrm{m}^3$]")
+plt.xlabel(r"depth $z$ [$\textrm{m}$]")
 
-to_save = oxygen_dir / "graphics" / "argo_oxygen_concentration.pdf"
+to_save = HERE / "graphics" / "argo_oxygen_concentration.pdf"
 plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)

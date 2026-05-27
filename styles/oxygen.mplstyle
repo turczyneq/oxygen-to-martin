@@ -1,9 +1,9 @@
 # Font
 font.family : serif
 text.usetex : True
-axes.labelsize : 9
-xtick.labelsize : 9
-ytick.labelsize : 9
+axes.labelsize : 12
+xtick.labelsize : 12
+ytick.labelsize : 12
 
 # Lines
 lines.linewidth : 1
@@ -20,4 +20,4 @@ legend.frameon: False
 legend.labelspacing: 0.2
 legend.handlelength: 1.5
 legend.handletextpad: 0.4
-legend.fontsize: 9
+legend.fontsize: 12

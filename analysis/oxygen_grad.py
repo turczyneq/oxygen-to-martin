@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 import numpy as np
 import json
+import pint_csv
 
 # =========================
 # Paths
@@ -12,7 +13,7 @@ HERE = Path(__file__).resolve().parent.parent
 
 OUTPUT_FILE = HERE / "graphics" / "oxygen_gradient.pdf"
 
-INPUT_FILE_ARGO = HERE / "data" / "all_oxygen_argo_np.csv"
+INPUT_FILE_ARGO = HERE / "data" / "argo_papa.csv"
 INPUT_FILE_CONSTANTS = HERE / "physical_values.json"
 
 INPUT_FILE_SEDIMENT_REFERENCE = HERE / "data" / "poc_flux_estapa_2020.csv"
@@ -28,8 +29,8 @@ BIN_SIZE = 15  # meters
 # Figure settings
 # =========================
 
-FIGURE_WIDTH = 5
-FIGURE_HEIGHT = 3
+FIGURE_WIDTH = 10
+FIGURE_HEIGHT = 6
 
 plt.style.use(STYLE_FILE)
 plt.rcParams.update({"lines.marker": ""})
@@ -88,12 +89,12 @@ df_long_mean["poc_flux_sigma_[mmolC/(m^2_s)]"] = (
 
 df_argo = pd.read_csv(INPUT_FILE_ARGO)
 
-df_argo["depth_bin"] = BIN_SIZE * ((df_argo["depth_[m]"] / BIN_SIZE).round())
+df_argo["depth_bin"] = BIN_SIZE * ((df_argo["depth [m]"] / BIN_SIZE).round())
 df_averaged = df_argo.groupby("depth_bin")[
-    ["depth_[m]", "oxygen_[umol/m^3]", "depth_bin"]
+    ["depth [m]", "oxygen [µmol/m^3]", "depth_bin"]
 ].apply("mean")
 df_errors = df_argo.groupby("depth_bin")[
-    ["depth_[m]", "oxygen_[umol/m^3]", "depth_bin"]
+    ["depth [m]", "oxygen [µmol/m^3]", "depth_bin"]
 ].apply("sem")
 
 with open(INPUT_FILE_CONSTANTS, "r") as file:
@@ -112,7 +113,7 @@ eddy_attenuation = from_constants("eddy_attenuation")
 
 
 df_averaged["eddy_diffusivity_[m^2/s]"] = (
-    eddy_surface * np.exp(-eddy_attenuation * df_averaged["depth_[m]"]) + eddy_quiescent
+    eddy_surface * np.exp(-eddy_attenuation * df_averaged["depth [m]"]) + eddy_quiescent
 )
 
 # =========================
@@ -126,10 +127,10 @@ fig, (ax) = plt.subplots(
 )
 
 
-dz = df_averaged["depth_[m]"].diff()
-doxy = (df_averaged["oxygen_[umol/m^3]"]).diff()
+dz = df_averaged["depth [m]"].diff()
+doxy = (df_averaged["oxygen [µmol/m^3]"]).diff()
 doxy_sigma = 0.5 * (
-    df_errors["oxygen_[umol/m^3]"].shift(-1) + df_errors["oxygen_[umol/m^3]"]
+    df_errors["oxygen [µmol/m^3]"].shift(-1) + df_errors["oxygen [µmol/m^3]"]
 )
 
 eddy = 0.5 * (
@@ -150,7 +151,7 @@ sigma = (
 )  # 12 - mol/gram, 3600*24*365 - s/year, 1e6 umol/ mol
 
 
-ax.plot(df_averaged["depth_[m]"], m, color="#eee", zorder=-99)
+ax.plot(df_averaged["depth [m]"], m, color="#eee", zorder=-99)
 
 scale = (12 * 3600 * 24 * 365) / 1e3
 handle_estapa = ax.errorbar(
@@ -189,7 +190,7 @@ for src in [
     legend_handles.append(handle)
 
 oxygen_handle = ax.scatter(
-    df_averaged["depth_[m]"],
+    df_averaged["depth [m]"],
     m,
     color="#666",
     label="Oxygen method",

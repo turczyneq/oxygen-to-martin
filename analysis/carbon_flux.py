@@ -1,150 +1,139 @@
-import numpy as np
+import pint_csv
 from pathlib import Path
-import pandas as pd
 import json
+import pint
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
 
-parent_dir = Path(__file__).parent
-oxygen_dir = parent_dir.parent
+HERE = Path(__file__).resolve().parent.parent
 
-argo_chlorophil_path = oxygen_dir / "data" / "mean_chlorophil_argo_np.csv"
-argo_oxygen_path = oxygen_dir / "data" / "mean_oxygen_argo_np.csv"
-path_to_physical_quant = oxygen_dir / "physical_values.json"
+INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_aloha.csv"
+INPUT_FILE_ARGO_PAPA = HERE / "data" / "argo_papa.csv"
 
-reference_data_path = oxygen_dir / "data" / "poc_flux_estapa_2020.csv"
+INPUT_FILE_SEDIMENT_LONG = HERE / "raw_data" / "poc_flux_long.csv"
 
-argo_result_path = oxygen_dir / "data" / "full_analysis_argo.csv"
-argo_carbon_flux_path = oxygen_dir / "data" / "carbon_flux_argo.csv"
+INPUT_FILE_CONSTANTS = HERE / "physical_values.json"
+STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
-with open(path_to_physical_quant, "r") as file:
-    physical_quantities = json.load(file)
+STATIONS = {
+    "aloha": INPUT_FILE_ARGO_ALOHA,
+    "papa": INPUT_FILE_ARGO_PAPA,
+}
+BIN_SIZE = 30
 
-mg_to_umol_C = physical_quantities["mg_to_umol_C"]["value"]
-dbar_to_pascals = physical_quantities["dbar_to_pascals"]["value"]
-m3_to_L = physical_quantities["m^3_to_L"]["value"]
-hour_to_second = physical_quantities["hr_to_s"]["value"]
+ureg = pint.get_application_registry()
 
-sunlight_attenuation = physical_quantities["sunlight_attenuation"]["value"]
-sunlight_constant = physical_quantities["sunlight_constant"]["value"]
-mW_per_cm2_to_umol_per_m2_s = physical_quantities["mW_per_cm^2_to_umol_per_s_m^2"][
-    "value"
-]
+# physical values
 
-photosynthesis_alpha = physical_quantities["photosynthesis_alpha"]["value"]
-photosynthesis_max = physical_quantities["photosynthesis_max"]["value"]
-dark_respiration = physical_quantities["photosynthesis_dark_respiration"]["value"]
-
-eddy_surface = physical_quantities["eddy_surface"]["value"]
-eddy_quiescent = physical_quantities["eddy_quiescent"]["value"]
-eddy_attenuation = physical_quantities["eddy_attenuation"]["value"]
-
-photosynthesis_df = pd.read_csv(argo_chlorophil_path)
-oxygen_df = pd.read_csv(argo_oxygen_path)
-reference_data_df = pd.read_csv(reference_data_path)
+with open(INPUT_FILE_CONSTANTS, "r") as file:
+    PHYSICAL_QUANTITIES = json.load(file)
 
 
-def depth_to_sunlight(z):
-    return (
-        sunlight_constant
-        * np.exp(-z * sunlight_attenuation)
-        * mW_per_cm2_to_umol_per_m2_s
+def from_constants(name):
+    return PHYSICAL_QUANTITIES[name]["value"]
+
+
+MOLECULAR_WEIGHT = 12 * ureg("g/mol")
+eddy_surface = 0 * ureg("m^2/s")  # from_constants("eddy_surface")
+eddy_quiescent = from_constants("eddy_quiescent") * ureg("m^2/s")
+eddy_attenuation = from_constants("eddy_attenuation") * ureg("1/m")
+
+
+df_long = pd.read_csv(INPUT_FILE_SEDIMENT_LONG)
+df_long = df_long.rename(
+    columns={
+        "Depth water [m] (Sediment trap deployment depth)": "depth",
+        "POC flux [mg/m**2/day]": "carbon_flux",
+    }
+)
+
+df_long["depth"] = df_long["depth"].astype("pint[m]")
+df_long["carbon_flux"] = (
+    df_long["carbon_flux"].astype("pint[mg/m^2/day]") / MOLECULAR_WEIGHT
+).pint.to("mmol/m^2/s")
+
+df_long = df_long[df_long["carbon_flux"].notna()]
+
+# compute gradient
+
+results = {}
+for key, station_path in STATIONS.items():
+
+    station = (pint_csv.pint_pandas_from_csv(station_path)).sort_values(by="depth")
+    station["bin"] = BIN_SIZE * ((station["depth"] / BIN_SIZE).pint.m.round())
+
+    average_station = pd.DataFrame()
+    average_station = (
+        station[["bin", "depth", "oxygen"]].groupby("bin", observed=False).agg("mean")
     )
 
-
-photosynthesis_df["sunlight_[umol_phot/(m^2_s)]"] = photosynthesis_df[
-    "depth_[m]"
-].apply(depth_to_sunlight)
-
-
-def sunlight_and_chlorophil_to_oxygen_production(row):
-    sunlight = row["sunlight_[umol_phot/(m^2_s)]"]
-    chlorophil = row["chlorophil_[mg/m^3]"]
-
-    return (
-        (
-            photosynthesis_max
-            * np.tanh(photosynthesis_alpha * sunlight / photosynthesis_max)
-            - dark_respiration
-        )
-        * chlorophil
-        / hour_to_second
+    average_station["eddy_diffusivity"] = (
+        eddy_surface * np.exp(-eddy_attenuation * average_station["depth"])
+        + eddy_quiescent
     )
 
+    z = 0.5 * (average_station["depth"].shift(1) + average_station["depth"])
+    kappa = eddy_surface * np.exp(-eddy_attenuation * z) + eddy_quiescent
 
-photosynthesis_df["oxygen_production_[umol/(m^3_s)]"] = photosynthesis_df.apply(
-    sunlight_and_chlorophil_to_oxygen_production, axis=1
-)
+    dz = average_station["depth"].diff()
+    doxy = average_station["oxygen"].diff()
 
-dz = photosynthesis_df["depth_[m]"].diff()
-ox = photosynthesis_df["oxygen_production_[umol/(m^3_s)]"]
-photosynthesis_df["oxygen_production_accumulated_[umol/(m^2_s)]"] = ox.mul(dz).cumsum()
+    carbon_flux = -kappa * doxy / dz
 
-dz = oxygen_df["depth_[m]"].diff()
-oxygen_df["oxygen_gradient_[umol/m^4]"] = (
-    oxygen_df["oxygen_[umol/m^3]"].diff().mul(1 / dz)
-)
+    to_plot = pd.DataFrame()
 
-photosynthesis_df = photosynthesis_df.set_index("depth_[m]")
-oxygen_df = oxygen_df.set_index("depth_[m]")
+    to_plot["depth"] = z
+    to_plot["carbon_flux"] = carbon_flux
+    to_plot = to_plot[to_plot["carbon_flux"].notna()]
+    to_plot["carbon_flux"] = to_plot["carbon_flux"] - to_plot["carbon_flux"].iloc[0]
 
-# union of both depth indexes
-idx = photosynthesis_df.index.union(oxygen_df.index)
+    lat = station["station_lat"].iloc[0]
+    lon = station["station_lon"].iloc[0]
 
-# reindex both to the union
-photosynthesis_df = photosynthesis_df.reindex(idx)
-oxygen_df = oxygen_df.reindex(idx)
+    df_long["bin"] = BIN_SIZE * ((df_long["depth"] / BIN_SIZE).pint.m.round())
 
-oxygen_flows_df = pd.merge(
-    photosynthesis_df, oxygen_df, left_index=True, right_index=True, how="outer"
-)
-oxygen_flows_df = (
-    oxygen_flows_df.sort_index()
-    .interpolate(method="index")
-    .ffill()
-    .bfill()
-    .reset_index()
-)
-
-
-def eddy_diffusivity_from_depth(z):
-    return eddy_surface * np.exp(-eddy_attenuation * z) + eddy_quiescent
-
-
-oxygen_flows_df["eddy_diffusivity_[m^2/s]"] = oxygen_flows_df["depth_[m]"].apply(
-    eddy_diffusivity_from_depth
-)
-
-oxygen_flows_df = oxygen_flows_df.dropna()
-
-surface_row = oxygen_flows_df.iloc[0]
-
-
-def carbon_flux(row):
-    return (
-        surface_row["eddy_diffusivity_[m^2/s]"]
-        * surface_row["oxygen_gradient_[umol/m^4]"]
-        - row["eddy_diffusivity_[m^2/s]"] * row["oxygen_gradient_[umol/m^4]"]
-        - row["oxygen_production_accumulated_[umol/(m^2_s)]"]
-    )
-
-
-oxygen_flows_df["carbon_flux_[umol/(m^2_s)]"] = oxygen_flows_df.apply(
-    carbon_flux, axis=1
-)
-
-oxygen_flows_df[
-    [
-        "depth_[m]",
-        "chlorophil_[mg/m^3]",
-        "sunlight_[umol_phot/(m^2_s)]",
-        "oxygen_production_[umol/(m^3_s)]",
-        "oxygen_production_accumulated_[umol/(m^2_s)]",
-        "oxygen_[umol/m^3]",
-        "oxygen_gradient_[umol/m^4]",
-        "eddy_diffusivity_[m^2/s]",
-        "carbon_flux_[umol/(m^2_s)]",
+    station_sediment = df_long[
+        (df_long["Latitude"] < lat + 2)
+        & (lat - 2 < df_long["Latitude"])
+        & (lon - 2 < df_long["Longitude"])
+        & (df_long["Longitude"] < lat - 2)
+        # & (df_long["Reference"] != "Timothy et al. 2013, pers. comm.")
     ]
-].to_csv(argo_result_path, index=False)
 
-oxygen_flows_df[["depth_[m]", "carbon_flux_[umol/(m^2_s)]"]].to_csv(
-    argo_carbon_flux_path, index=False
+    station_sediment = station_sediment.groupby("bin")[["depth", "carbon_flux"]].mean().reset_index()
+
+    results[key] = {"oxy": to_plot.copy(), "sed": station_sediment.copy()}
+
+
+plt.style.use(STYLE_FILE)
+plt.figure()
+
+df = results["papa"]["sed"]
+
+plt.scatter(
+    df["depth"].pint.to("m").pint.m,
+    df["carbon_flux"].pint.to("nmol/m**2/s").pint.m,
+    # label=f"reference {grpname}",
 )
+
+# for key, station in results.items():
+#     # plt.scatter(
+#     #     station["oxy"]["depth"].pint.to('m').pint.m,
+#     #     station["oxy"]["carbon_flux"].pint.to('mmol/m**2/s').pint.m,
+#     #     label=f"station {key}, oxygen",
+#     # )
+
+#     plt.scatter(
+#         station["sed"]["depth"].pint.to('m').pint.m,
+#         station["sed"]["carbon_flux"].pint.to('nmol/m**2/s').pint.m,
+#         label=f"station {key}, sediment",
+#     )
+
+plt.xlim(0, 1000)
+
+plt.xlabel("depth")
+plt.ylabel(r"poc flux [nmol/$\textrm{m}^2$ s]")
+plt.legend()
+
+plt.show()

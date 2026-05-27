@@ -14,29 +14,31 @@ HERE = Path(__file__).parent.parent
 
 INPUT_FILE_CONSTANTS = HERE / "physical_values.json"
 
-INPUT_FILE_PAPA = HERE / "raw_data" / "argo_papa_2026.csv"
-INPUT_FILE_ALOHA = HERE / "raw_data" / "argo_aloha_2026.csv"
+INPUT_FILE_PAPA = HERE / "raw_data" / "argo_papa.csv"
+INPUT_FILE_ALOHA = HERE / "raw_data" / "argo_aloha.csv"
+INPUT_FILE_PAPSO = HERE / "raw_data" / "argo_papso.csv"
 
 OUTPUT_FILE_LOCATION = HERE / "data"
 
 with open(INPUT_FILE_CONSTANTS, "r") as file:
-    physical_quantities = json.load(file)
+    PHYSICAL_QUANTITIES = json.load(file)
 
 
 def from_constants(name):
-    return physical_quantities[name]["value"]
+    return PHYSICAL_QUANTITIES[name]["value"]
 
 
 ureg = pint.get_application_registry()
 
-water_density = physical_quantities["density"]["value"] * ureg(
-    physical_quantities["density"]["units"]
+water_density = PHYSICAL_QUANTITIES["density"]["value"] * ureg(
+    PHYSICAL_QUANTITIES["density"]["units"]
 )
 g = ureg.g0
 
 STATIONS = {
     "aloha": {"file": INPUT_FILE_ALOHA, "utm_zone": 4, "lat": 22.75, "lon": -158},
     "papa": {"file": INPUT_FILE_PAPA, "utm_zone": 6, "lat": 50.1, "lon": -144.9},
+    "papso": {"file": INPUT_FILE_PAPSO, "utm_zone": 28, "lat": 50, "lon": -17},
 }
 
 # convert pressure to depth, and save only depth, oxygen, date and location

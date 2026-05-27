@@ -14,8 +14,9 @@ import pandas as pd
 parent_dir = Path(__file__).parent
 oxygen_dir = parent_dir.parent
 
-output_path_papa = oxygen_dir / "raw_data" / "argo_papa_2026.csv"
-output_path_aloha = oxygen_dir / "raw_data" / "argo_aloha_2026.csv"
+output_path_papa = oxygen_dir / "raw_data" / "argo_papa.csv"
+output_path_aloha = oxygen_dir / "raw_data" / "argo_aloha.csv"
+output_path_papso = oxygen_dir / "raw_data" / "argo_papso.csv"
 
 # import and save ARGO float data
 
@@ -35,6 +36,13 @@ profiles_aloha = argo.select_profiles(
     type="bgc",
 )
 
+profiles_papso = argo.select_profiles(
+    lon_lim=[-20, -14],
+    lat_lim=[47, 53],
+    start_date="2018-01-01",
+    type="bgc",
+)
+
 float_data_papa = argo.load_float_data(profiles_papa, ["PRES", "DOXY"])
 float_data_papa.to_csv(output_path_papa, index=False)
 
@@ -42,5 +50,10 @@ print("Saved float data from PAPA station")
 
 float_data_aloha = argo.load_float_data(profiles_aloha, ["PRES", "DOXY"])
 float_data_aloha.to_csv(output_path_aloha, index=False)
+
+print("Saved float data from ALOHA station")
+
+float_data_aloha = argo.load_float_data(profiles_papso, ["PRES", "DOXY"])
+float_data_aloha.to_csv(output_path_papso, index=False)
 
 print("Saved float data from ALOHA station")
