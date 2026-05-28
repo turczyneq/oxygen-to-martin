@@ -1,4 +1,4 @@
-poc_flux [mg/m^2/day],depth [m],Latitude,Longitude
+carbon_flux [mg/m^2/day],depth [m],Latitude,Longitude
 83.9574006240673,49.4505494505497,50,-17
 29.3805303064562,184.065934065934,50,-17
 18.2869428239799,311.813186813187,50,-17

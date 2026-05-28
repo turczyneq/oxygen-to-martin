@@ -1,4 +1,4 @@
-depth [m],depth_uncertainty [m],poc_flux [mmolC/(m^2_s)],poc_flux_uncertainty [mmol/(m^2_s)],Longitude,Latitude
+depth [m],depth_uncertainty [m],carbon_flux [mmol/m^2/s],carbon_flux_uncertainty [mmol/m^2/s],Longitude,Latitude
 100.14285714285714,1.549632390025998,0.000012261482673698973,1.932539946796927e-6,-144.9,50.1
 151.6,2.5612496949731396,0.000010157690503099929,1.7349804533417128e-6,-144.9,50.1
 203.28571428571428,1.8220120447341894,8.08590576258987e-6,6.683392723959068e-7,-144.9,50.1
