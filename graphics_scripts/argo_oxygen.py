@@ -8,6 +8,7 @@ HERE = Path(__file__).resolve().parent.parent
 
 INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_aloha.csv"
 INPUT_FILE_ARGO_PAPA = HERE / "data" / "argo_papa.csv"
+INPUT_FILE_ARGO_PAPSO = HERE / "data" / "argo_papso.csv"
 
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
@@ -16,6 +17,7 @@ TABLEAU = list(mcolors.TABLEAU_COLORS)
 STATIONS = {
     "aloha": INPUT_FILE_ARGO_ALOHA,
     "papa": INPUT_FILE_ARGO_PAPA,
+    "papso": INPUT_FILE_ARGO_PAPSO,
 }
 
 FIGURE_WIDTH = 10
@@ -57,7 +59,7 @@ for key, station_path in STATIONS.items():
 
     n += 1
 
-plt.legend(loc=(0.7, 0.7))
+plt.legend(loc=(0.7, 0.4))
 
 plt.xlim(5, 2000)
 plt.ylim(0, 330000)

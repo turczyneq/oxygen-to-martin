@@ -167,7 +167,7 @@ for key, station in results.items():
     )
     axes[n].set_ylabel(r"poc flux [nmol/$\textrm{m}^2$ s]")
     axes[n].set_xlim(0, 1100)
-    axes[n].set_ylim(0, 100)
+    axes[n].set_ylim(0, 105)
     axes[n].legend(loc="upper right")
 
     n += 1
