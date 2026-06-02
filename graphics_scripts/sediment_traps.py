@@ -94,7 +94,7 @@ for key, station_path in STATIONS.items():
         (df_long["Latitude"] < lat + 3)
         & (lat - 3 < df_long["Latitude"])
         & (lon - 3 < df_long["Longitude"])
-        & (df_long["Longitude"] < lat - 3)
+        & (df_long["Longitude"] < lon + 3)
         # & (df_long["Reference"] != "Timothy et al. 2013, pers. comm.")
     ]
 
