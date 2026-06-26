@@ -1,7 +1,13 @@
-matplotlib
-pandas
 numpy
-oneargopy
+
+matplotlib
 cmocean
+
+oneargopy
+
+statsmodels
 scipy
+
+pandas
 pint_pandas
+pandarallel

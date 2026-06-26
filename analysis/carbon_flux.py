@@ -207,7 +207,7 @@ for key, station in results.items():
     )
     axes[n].set_ylabel(r"poc flux [nmol/$\textrm{m}^2$ s]")
     axes[n].set_xlim(0, 1100)
-    axes[n].set_ylim(-20, 50)
+    axes[n].set_ylim(0, 50)
     axes[n].legend(loc="upper right")
 
     n += 1
@@ -215,7 +215,7 @@ for key, station in results.items():
 axes[-1].set_xlabel("depth")
 fig.subplots_adjust(hspace=0)
 
-to_save = HERE / "analysis" / "old" / f"fluxes.pdf"
+to_save = HERE / "analysis" / "old" / f"fluxes_all.pdf"
 
 plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
 
