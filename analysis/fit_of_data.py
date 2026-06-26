@@ -13,6 +13,8 @@ import statsmodels.api as sm
 import statsmodels.formula.api as smf
 
 import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+import cmocean
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -48,6 +50,9 @@ FIGURE_WIDTH = 10
 FIGURE_HEIGHT = 6
 
 plt.style.use(STYLE_FILE)
+TABLEAU = list(mcolors.TABLEAU_COLORS)
+
+CMAP = cmocean.cm.thermal
 
 # =========================
 # Physical quantities
@@ -121,35 +126,46 @@ def create_X_matrix(row):
     coeffs_time = np.maximum(coeffs_time, 0)
     new_row.update({f"time_coeff{n}": coef for n, coef in enumerate(coeffs_time)})
 
-    # for float_id in floats_ids:
-    #     new_row[float_id] = 1 if row["float_id"] == float_id else 0
-
     return pd.Series(new_row)
 
 
-X = papa_df_full.parallel_apply(create_X_matrix, axis=1)
-y = pd.DataFrame({"oxygen": papa_df_full["oxygen"].pint.m})
+fits = {}
+for float_id in floats_ids:
+    mask = papa_df_full["float_id"] == float_id
+    to_analys = papa_df_full[mask]
 
-mod = sm.OLS(y, X)
-res = mod.fit()
+    X = to_analys.parallel_apply(create_X_matrix, axis=1)
+    y = pd.DataFrame({"oxygen": to_analys["oxygen"].pint.m})
 
-coefficients = res.params
+    mod = sm.OLS(y, X)
+    res = mod.fit()
+
+    coefficients = res.params
+    oxy_pred = X.dot(coefficients)
+
+    papa_df_full.loc[mask, "predicted_oxygen"] = oxy_pred.astype("pint[µmol/m^3]")
+
+    fits.update({float_id: {"coeffs": coefficients, "prediction": oxy_pred}})
 
 print("fitted")
 
-papa_df_full["deviation_oxygen"] = (
-    papa_df_full["oxygen"].pint.to("µmol/m^3").pint.m - X.dot(coefficients)
-).astype("pint[µmol/m^3]")
-
 plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
 
-plt.scatter(papa_df_full["day_of_year"].pint.m, papa_df_full["deviation_oxygen"].pint.m)
+plt.scatter(papa_df_full["depth"].pint.m, papa_df_full["oxygen"].pint.m)
+
+colors = [CMAP(mth / (len(floats_ids) - 1)) for mth in range(0, len(floats_ids) + 1)]
+for n, float_id in enumerate(floats_ids):
+    mask = papa_df_full["float_id"] == float_id
+    plt.plot(
+        papa_df_full[mask]["depth"].pint.m,
+        papa_df_full[mask]["predicted_oxygen"].pint.m,
+        ls="-",
+        c=colors[n],
+    )
 
 plt.show()
 
 raise RuntimeError
-
-
 
 
 def average_depth_dependence(df):
