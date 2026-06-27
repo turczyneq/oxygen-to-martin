@@ -10,11 +10,12 @@ from pandarallel import pandarallel
 import numpy as np
 
 import statsmodels.api as sm
-import statsmodels.formula.api as smf
 
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 import cmocean
+
+import random
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -36,11 +37,14 @@ STATIONS = {
     "papa": INPUT_FILE_ARGO_PAPA,
     "papso": INPUT_FILE_ARGO_PAPSO,
 }
-DEPTH_BIN_SIZE = 30
+DEPTH_BIN_SIZE_SHALLOW = 20
+DEPTH_BIN_SIZE_DEEP = 100
+DEPTH_BIN_TYPE_SWITH = 1000
+
 TIME_BIN_SIZE = 30
 BIN_SIZE_TRAPS = 50
 
-pandarallel.initialize(os.cpu_count() - 1)
+# pandarallel.initialize(os.cpu_count() - 1)
 
 # =========================
 # Figure settings
@@ -98,36 +102,316 @@ df_long = df_long[df_long["carbon_flux"].notna()]
 
 papa_df_full = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
 
-papa_df_full["bin_depth"] = DEPTH_BIN_SIZE * (
-    (papa_df_full["depth"] / DEPTH_BIN_SIZE).pint.m.round()
+papa_df_full_shallow = papa_df_full["depth"][
+    papa_df_full["depth"].pint.m <= DEPTH_BIN_TYPE_SWITH
+]
+papa_df_full_deep = papa_df_full["depth"][
+    papa_df_full["depth"].pint.m > DEPTH_BIN_TYPE_SWITH
+]
+
+papa_df_full_shallow_bins = DEPTH_BIN_SIZE_SHALLOW * (
+    (papa_df_full_shallow / DEPTH_BIN_SIZE_SHALLOW).pint.m.round()
 )
-depth_bins_list = sorted(papa_df_full["bin_depth"].unique())[:-1]
+papa_df_full_deep_bins = DEPTH_BIN_SIZE_DEEP * (
+    (papa_df_full_deep / DEPTH_BIN_SIZE_DEEP).pint.m.round()
+)
+depth_bins_list = sorted(papa_df_full_shallow_bins.unique()) + sorted(
+    papa_df_full_deep_bins.unique()
+)
+depth_bins_list = depth_bins_list[:-1]
+
+max_depth = np.max(papa_df_full["depth"].pint.m)
 
 floats_ids = papa_df_full["float_id"].unique()
 
-papa_df_full["day_of_year"] = pd.to_datetime(papa_df_full["date"]).dt.dayofyear.astype(
-    "pint[day]"
-)
-papa_df_full["bin_days"] = TIME_BIN_SIZE * (
-    (papa_df_full["day_of_year"] / TIME_BIN_SIZE).pint.m.round()
-)
-time_bins_list = sorted(papa_df_full["bin_days"].unique())[:-1]
+papa_df_full["date"] = pd.to_datetime(papa_df_full["date"])
+papa_df_full["day_from_start"] = (
+    papa_df_full["date"] - papa_df_full["date"].min()
+).dt.days.astype("pint[day]")
+
+papa_df_full["day_of_year"] = papa_df_full["date"].dt.dayofyear.astype("pint[day]")
 
 
-def create_X_matrix(row):
+def create_X_matrix_rows(row):
     "TODO do this but vectorized"
+
+    new_row = {}
+
+    new_row["intercept"] = 1.0
+
+    new_row["intercept_cos"] = np.cos(
+        (2 * np.pi / 365) * row["day_of_year"] * ureg("1/day")
+    ).m
+    new_row["intercept_sin"] = np.sin(
+        (2 * np.pi / 365) * row["day_of_year"] * ureg("1/day")
+    ).m
+
     coeffs_depth = row["depth"].m - depth_bins_list
-    coeffs_depth = np.maximum(coeffs_depth, 0)
-    new_row = {f"depth_coeff{n}": coef for n, coef in enumerate(coeffs_depth)}
+    coeffs_depth = np.maximum(coeffs_depth, 0) / max_depth
+    new_row.update({f"depth_coeff_{n}": coef for n, coef in enumerate(coeffs_depth)})
 
-    new_row["intercept"] = 1
+    coeffs_depth_cos = np.cos((2 * np.pi / 365) * row["day_of_year"].m) * coeffs_depth
+    new_row.update(
+        {f"depth_coeff_cos_{n}": coef for n, coef in enumerate(coeffs_depth_cos)}
+    )
 
-    coeffs_time = row["day_of_year"].m - time_bins_list
-    coeffs_time = np.maximum(coeffs_time, 0)
-    new_row.update({f"time_coeff{n}": coef for n, coef in enumerate(coeffs_time)})
+    coeffs_depth_sin = np.sin((2 * np.pi / 365) * row["day_of_year"].m) * coeffs_depth
+    new_row.update(
+        {f"depth_coeff_sin_{n}": coef for n, coef in enumerate(coeffs_depth_sin)}
+    )
 
     return pd.Series(new_row)
 
+
+def create_X_matrix(df_station, adjust_seazonality=True, adjust_float_id=True):
+
+    X_matrix = pd.DataFrame()
+
+    # ===========================
+    # fit a curve for depth
+    # ===========================
+
+    depth_dict = {"intercept": np.ones_like(df_station["depth"].pint.m)}
+
+    for n, depth_bin in enumerate(depth_bins_list):
+        depth_dict[f"depth_coeff_{n}"] = df_station["depth"].pint.m - depth_bin
+        depth_dict[f"depth_coeff_{n}"] = (
+            np.maximum(depth_dict[f"depth_coeff_{n}"], 0) / max_depth
+        )
+    X_matrix = pd.DataFrame(depth_dict)
+
+    # ===========================
+    # adjust for seazonality
+    # ===========================
+
+    if adjust_seazonality:
+        cos_dict = {}
+        sin_dict = {}
+
+        sin_dict = {
+            "intercept_sin": np.sin(
+                (2 * np.pi / 365) * df_station["day_of_year"].pint.m
+            )
+        }
+        cos_dict = {
+            "intercept_cos": np.cos(
+                (2 * np.pi / 365) * df_station["day_of_year"].pint.m
+            )
+        }
+
+        for n in range(len(depth_bins_list)):
+            cos_dict[f"depth_coeff_cos_{n}"] = (
+                cos_dict["intercept_cos"] * depth_dict[f"depth_coeff_{n}"]
+            )
+
+            sin_dict[f"depth_coeff_sin_{n}"] = (
+                sin_dict["intercept_sin"] * depth_dict[f"depth_coeff_{n}"]
+            )
+
+        X_matrix = pd.concat(
+            [
+                X_matrix,
+                pd.DataFrame(cos_dict),
+                pd.DataFrame(sin_dict),
+            ],
+            axis=1,
+        )
+    # ===========================
+    # adjust for float id
+    # ===========================
+
+    if adjust_float_id:
+        float_df = pd.get_dummies(df_station["float_id"]) * 1.0
+
+        X_matrix = pd.concat(
+            [X_matrix, float_df],
+            axis=1,
+        )
+
+    return X_matrix
+
+
+# X = papa_df_full.parallel_apply(create_X_matrix, axis=1)
+X = create_X_matrix(papa_df_full)
+
+print("X made")
+y = pd.DataFrame({"oxygen": np.log(papa_df_full["oxygen"].pint.m)})
+
+model = sm.OLS(y, X).fit()
+
+papa_df_full["fitted_oxygen"] = model.get_prediction(X).summary_frame()["mean"]
+
+print(model.summary())
+
+zargs = np.linspace(0, 2000, 1500)
+targs = np.linspace(0, 365, 365)
+
+
+def get_depth_series(t):
+    df_plot_avg_time = pd.DataFrame()
+
+    for n, depth_bin in enumerate(depth_bins_list):
+        df_plot_avg_time[f"depth_coeff_{n}"] = zargs - depth_bin
+        df_plot_avg_time[f"depth_coeff_{n}"] = (
+            np.maximum(df_plot_avg_time[f"depth_coeff_{n}"], 0) / max_depth
+        )
+
+    df_plot_avg_time["intercept_sin"] = np.sin((2 * np.pi / 365) * t)
+    df_plot_avg_time["intercept_cos"] = np.cos((2 * np.pi / 365) * t)
+    df_plot_avg_time["intercept"] = 1.0
+
+    cos_dict = {
+        f"depth_coeff_cos_{n}": (
+            df_plot_avg_time["intercept_cos"] * df_plot_avg_time[f"depth_coeff_{n}"]
+        )
+        for n in range(len(depth_bins_list))
+    }
+    sin_dict = {
+        f"depth_coeff_sin_{n}": (
+            df_plot_avg_time["intercept_sin"] * df_plot_avg_time[f"depth_coeff_{n}"]
+        )
+        for n in range(len(depth_bins_list))
+    }
+
+    select_float = random.choice(floats_ids)
+
+    float_dict = {
+        float_id: (float_id == select_float) * df_plot_avg_time["intercept"]
+        for float_id in floats_ids
+    }
+
+    df_plot_avg_time = pd.concat(
+        [
+            df_plot_avg_time,
+            pd.DataFrame(cos_dict),
+            pd.DataFrame(sin_dict),
+            pd.DataFrame(float_dict),
+        ],
+        axis=1,
+    )
+
+    return model.get_prediction(df_plot_avg_time[X.columns]).summary_frame()
+
+
+def get_seasonality():
+    cos_amplitude = (
+        get_depth_series(0)["mean"] - get_depth_series(365 / 2)["mean"]
+    ) / 2
+    cos_amplitude_sem = (
+        np.sqrt(
+            get_depth_series(0)["mean_se"] ** 2
+            + get_depth_series(365 / 2)["mean_se"] ** 2
+        )
+        / 2
+    )
+    sin_amplitude = (
+        get_depth_series(365 / 4)["mean"] - get_depth_series(365 * (3 / 4))["mean"]
+    ) / 2
+    sin_amplitude_sem = (
+        np.sqrt(
+            get_depth_series(365 / 4)["mean_se"] ** 2
+            + get_depth_series(365 * (3 / 4))["mean_se"] ** 2
+        )
+        / 2
+    )
+
+    total_amplitude = np.sqrt(cos_amplitude**2 + sin_amplitude**2)
+    total_amplitude_sem = (
+        np.sqrt(
+            (cos_amplitude * cos_amplitude_sem) ** 2
+            + (sin_amplitude * sin_amplitude_sem) ** 2
+        )
+        / total_amplitude
+    )
+
+    return total_amplitude, total_amplitude_sem
+
+
+df_plot_avg_time_prediction = get_depth_series(
+    papa_df_full["day_of_year"].pint.m.mean()
+)
+
+plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+
+plt.scatter(papa_df_full["depth"].pint.m, np.log(papa_df_full["oxygen"].pint.m))
+
+plt.plot(
+    zargs,
+    df_plot_avg_time_prediction["mean"],
+    ls="-",
+    label="mean",
+)
+
+plt.plot(
+    zargs,
+    df_plot_avg_time_prediction["mean_ci_lower"],
+    ls="-",
+    marker="None",
+    label="mean_ci_lower",
+)
+
+plt.plot(
+    zargs,
+    df_plot_avg_time_prediction["mean_ci_upper"],
+    ls="-",
+    marker="None",
+    label="mean_ci_upper",
+)
+
+plt.xlabel("depth")
+plt.ylabel("oxygen")
+
+plt.legend(loc=(0.8, 0.8))
+
+plt.show()
+
+raise RuntimeError
+
+plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+
+plt.scatter(papa_df_full["depth"].pint.m, papa_df_full["oxygen"].pint.m)
+
+plt.plot(
+    zargs,
+    df_plot_avg_time_prediction["mean"],
+    ls="-",
+    label="mean",
+)
+
+plt.plot(
+    zargs,
+    df_plot_avg_time_prediction["mean_ci_lower"],
+    ls="-",
+    marker="None",
+    label="mean_ci_lower",
+)
+
+plt.plot(
+    zargs,
+    df_plot_avg_time_prediction["mean_ci_upper"],
+    ls="-",
+    marker="None",
+    label="mean_ci_upper",
+)
+
+plt.xlabel("depth")
+plt.ylabel("oxygen")
+
+plt.legend(loc=(0.8, 0.8))
+
+plt.show()
+
+
+colors = [CMAP(mth / (len(floats_ids) - 1)) for mth in range(0, len(floats_ids) + 1)]
+for n, float_id in enumerate(floats_ids):
+    mask = papa_df_full["float_id"] == float_id
+    plt.plot(
+        papa_df_full[mask]["day_of_year"].pint.m,
+        papa_df_full[mask]["predicted_oxygen"].pint.m,
+        ls="-",
+        c=colors[n],
+        marker="None",
+    )
 
 fits = {}
 for float_id in floats_ids:
@@ -138,34 +422,14 @@ for float_id in floats_ids:
     y = pd.DataFrame({"oxygen": to_analys["oxygen"].pint.m})
 
     mod = sm.OLS(y, X)
-    res = mod.fit()
+    results = mod.fit()
 
-    coefficients = res.params
+    coefficients = results.params
     oxy_pred = X.dot(coefficients)
 
     papa_df_full.loc[mask, "predicted_oxygen"] = oxy_pred.astype("pint[µmol/m^3]")
 
     fits.update({float_id: {"coeffs": coefficients, "prediction": oxy_pred}})
-
-print("fitted")
-
-plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
-
-plt.scatter(papa_df_full["depth"].pint.m, papa_df_full["oxygen"].pint.m)
-
-colors = [CMAP(mth / (len(floats_ids) - 1)) for mth in range(0, len(floats_ids) + 1)]
-for n, float_id in enumerate(floats_ids):
-    mask = papa_df_full["float_id"] == float_id
-    plt.plot(
-        papa_df_full[mask]["depth"].pint.m,
-        papa_df_full[mask]["predicted_oxygen"].pint.m,
-        ls="-",
-        c=colors[n],
-    )
-
-plt.show()
-
-raise RuntimeError
 
 
 def average_depth_dependence(df):
