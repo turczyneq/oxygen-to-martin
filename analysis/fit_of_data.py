@@ -37,9 +37,9 @@ STATIONS = {
     "papa": INPUT_FILE_ARGO_PAPA,
     "papso": INPUT_FILE_ARGO_PAPSO,
 }
-DEPTH_BIN_SIZE_SHALLOW = 20
+DEPTH_BIN_SIZE_SHALLOW = 50
 DEPTH_BIN_SIZE_DEEP = 100
-DEPTH_BIN_TYPE_SWITH = 1000
+DEPTH_BIN_TYPE_SWITH = 900
 
 TIME_BIN_SIZE = 30
 BIN_SIZE_TRAPS = 50
@@ -118,7 +118,7 @@ papa_df_full_deep_bins = DEPTH_BIN_SIZE_DEEP * (
 depth_bins_list = sorted(papa_df_full_shallow_bins.unique()) + sorted(
     papa_df_full_deep_bins.unique()
 )
-depth_bins_list = depth_bins_list[:-1]
+# depth_bins_list = depth_bins_list[:-1]
 
 max_depth = np.max(papa_df_full["depth"].pint.m)
 
@@ -173,11 +173,16 @@ def create_X_matrix(df_station, adjust_seazonality=True, adjust_float_id=True):
 
     depth_dict = {"intercept": np.ones_like(df_station["depth"].pint.m)}
 
-    for n, depth_bin in enumerate(depth_bins_list):
+    for n, depth_bin in enumerate(depth_bins_list[:-1]):
         depth_dict[f"depth_coeff_{n}"] = df_station["depth"].pint.m - depth_bin
+        depth_dict[f"depth_coeff_{n}"] = np.maximum(depth_dict[f"depth_coeff_{n}"], 0)
         depth_dict[f"depth_coeff_{n}"] = (
-            np.maximum(depth_dict[f"depth_coeff_{n}"], 0) / max_depth
+            np.minimum(
+                depth_dict[f"depth_coeff_{n}"], depth_bins_list[n + 1] - depth_bin
+            )
+            / DEPTH_BIN_SIZE_DEEP
         )
+
     X_matrix = pd.DataFrame(depth_dict)
 
     # ===========================
@@ -199,7 +204,7 @@ def create_X_matrix(df_station, adjust_seazonality=True, adjust_float_id=True):
             )
         }
 
-        for n in range(len(depth_bins_list)):
+        for n in range(len(depth_bins_list) - 1):
             cos_dict[f"depth_coeff_cos_{n}"] = (
                 cos_dict["intercept_cos"] * depth_dict[f"depth_coeff_{n}"]
             )
@@ -250,11 +255,16 @@ targs = np.linspace(0, 365, 365)
 def get_depth_series(t):
     df_plot_avg_time = pd.DataFrame()
 
-    for n, depth_bin in enumerate(depth_bins_list):
+    for n, depth_bin in enumerate(depth_bins_list[:-1]):
         df_plot_avg_time[f"depth_coeff_{n}"] = zargs - depth_bin
-        df_plot_avg_time[f"depth_coeff_{n}"] = (
-            np.maximum(df_plot_avg_time[f"depth_coeff_{n}"], 0) / max_depth
+        df_plot_avg_time[f"depth_coeff_{n}"] = np.maximum(
+            df_plot_avg_time[f"depth_coeff_{n}"], 0
         )
+        df_plot_avg_time[f"depth_coeff_{n}"] = (
+            np.minimum(
+                df_plot_avg_time[f"depth_coeff_{n}"], depth_bins_list[n + 1] - depth_bin
+            )
+        ) / DEPTH_BIN_SIZE_DEEP
 
     df_plot_avg_time["intercept_sin"] = np.sin((2 * np.pi / 365) * t)
     df_plot_avg_time["intercept_cos"] = np.cos((2 * np.pi / 365) * t)
@@ -264,19 +274,65 @@ def get_depth_series(t):
         f"depth_coeff_cos_{n}": (
             df_plot_avg_time["intercept_cos"] * df_plot_avg_time[f"depth_coeff_{n}"]
         )
-        for n in range(len(depth_bins_list))
+        for n in range(len(depth_bins_list) - 1)
     }
     sin_dict = {
         f"depth_coeff_sin_{n}": (
             df_plot_avg_time["intercept_sin"] * df_plot_avg_time[f"depth_coeff_{n}"]
         )
-        for n in range(len(depth_bins_list))
+        for n in range(len(depth_bins_list) - 1)
     }
 
-    select_float = random.choice(floats_ids)
+    float_dict = {
+        float_id: X[float_id].mean() * df_plot_avg_time["intercept"]
+        for float_id in floats_ids
+    }
+
+    df_plot_avg_time = pd.concat(
+        [
+            df_plot_avg_time,
+            pd.DataFrame(cos_dict),
+            pd.DataFrame(sin_dict),
+            pd.DataFrame(float_dict),
+        ],
+        axis=1,
+    )
+
+    return model.get_prediction(df_plot_avg_time[X.columns]).summary_frame()
+
+
+def get_days_series(z):
+    df_plot_avg_time = pd.DataFrame()
+
+    for n, depth_bin in enumerate(depth_bins_list):
+        df_plot_avg_time[f"depth_coeff_{n}"] = z * np.ones_like(targs) - depth_bin
+        df_plot_avg_time[f"depth_coeff_{n}"] = np.maximum(
+            df_plot_avg_time[f"depth_coeff_{n}"], 0
+        )
+        df_plot_avg_time[f"depth_coeff_{n}"] = (
+            np.minimum(
+                df_plot_avg_time[f"depth_coeff_{n}"], depth_bins_list[n + 1] - depth_bin
+            )
+        ) / DEPTH_BIN_SIZE_DEEP
+    df_plot_avg_time["intercept_sin"] = np.sin((2 * np.pi / 365) * targs)
+    df_plot_avg_time["intercept_cos"] = np.cos((2 * np.pi / 365) * targs)
+    df_plot_avg_time["intercept"] = 1.0
+
+    cos_dict = {
+        f"depth_coeff_cos_{n}": (
+            df_plot_avg_time["intercept_cos"] * df_plot_avg_time[f"depth_coeff_{n}"]
+        )
+        for n in range(len(depth_bins_list) - 1)
+    }
+    sin_dict = {
+        f"depth_coeff_sin_{n}": (
+            df_plot_avg_time["intercept_sin"] * df_plot_avg_time[f"depth_coeff_{n}"]
+        )
+        for n in range(len(depth_bins_list) - 1)
+    }
 
     float_dict = {
-        float_id: (float_id == select_float) * df_plot_avg_time["intercept"]
+        float_id: X[float_id].mean() * df_plot_avg_time["intercept"]
         for float_id in floats_ids
     }
 
@@ -324,44 +380,132 @@ def get_seasonality():
         / total_amplitude
     )
 
-    return total_amplitude, total_amplitude_sem
+    return cos_amplitude, sin_amplitude, total_amplitude, total_amplitude_sem
 
+
+# plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+
+# mask = (750 < papa_df_full["depth"].pint.m) & (papa_df_full["depth"].pint.m < 850)
+
+# plt.scatter(
+#     papa_df_full[mask]["day_of_year"].pint.m,
+#     np.log(papa_df_full[mask]["oxygen"].pint.m),
+#     c=TABLEAU[0],
+#     rasterized=True,
+# )
+
+# df_plot_avg_time_prediction = get_days_series(800)
+# plt.plot(
+#     targs,
+#     df_plot_avg_time_prediction["mean"],
+#     ls="-",
+#     lw=3,
+#     label=f"mean",
+#     c=TABLEAU[1],
+#     marker="None",
+# )
+
+# plt.plot(
+#     targs,
+#     df_plot_avg_time_prediction["mean_ci_lower"],
+#     ls="--",
+#     marker="None",
+#     label=f"mean_ci_lower",
+#     c=TABLEAU[1],
+# )
+
+# plt.plot(
+#     targs,
+#     df_plot_avg_time_prediction["mean_ci_upper"],
+#     ls="--",
+#     marker="None",
+#     label=f"mean_ci_upper",
+#     c=TABLEAU[1],
+# )
+
+# plt.show()
+
+# raise RuntimeError
 
 df_plot_avg_time_prediction = get_depth_series(
     papa_df_full["day_of_year"].pint.m.mean()
 )
 
+cos_amplitude, sin_amplitude, total_amplitude, total_amplitude_sem = get_seasonality()
+
 plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
 
-plt.scatter(papa_df_full["depth"].pint.m, np.log(papa_df_full["oxygen"].pint.m))
-
 plt.plot(
     zargs,
-    df_plot_avg_time_prediction["mean"],
+    cos_amplitude,
     ls="-",
-    label="mean",
+    label="cos amplitude",
 )
 
 plt.plot(
     zargs,
-    df_plot_avg_time_prediction["mean_ci_lower"],
+    np.abs(sin_amplitude),
     ls="-",
-    marker="None",
-    label="mean_ci_lower",
-)
-
-plt.plot(
-    zargs,
-    df_plot_avg_time_prediction["mean_ci_upper"],
-    ls="-",
-    marker="None",
-    label="mean_ci_upper",
+    label="sin amplitude",
 )
 
 plt.xlabel("depth")
-plt.ylabel("oxygen")
+plt.ylabel("log(oxygen)")
 
 plt.legend(loc=(0.8, 0.8))
+
+to_save = HERE / "analysis" / "old" / f"cos_sin.pdf"
+plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
+
+plt.show()
+
+plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+
+plt.scatter(
+    papa_df_full["depth"].pint.m,
+    np.log(papa_df_full["oxygen"].pint.m),
+    c=TABLEAU[0],
+    rasterized=True,
+)
+
+for n, t in enumerate([0, 365 / 4, 365 / 2, 365 * (3 / 4)]):
+    df_plot_avg_time_prediction = get_depth_series(t)
+    plt.plot(
+        zargs,
+        df_plot_avg_time_prediction["mean"],
+        ls="-",
+        lw=3,
+        label=f"mean for t = {t} days",
+        c=TABLEAU[n + 1],
+        marker="None",
+    )
+
+    plt.plot(
+        zargs,
+        df_plot_avg_time_prediction["mean_ci_lower"],
+        ls="--",
+        marker="None",
+        label=f"mean_ci_lower, t = {t} days",
+        c=TABLEAU[n + 1],
+    )
+
+    plt.plot(
+        zargs,
+        df_plot_avg_time_prediction["mean_ci_upper"],
+        ls="--",
+        marker="None",
+        label=f"mean_ci_upper, t = {t} days",
+        c=TABLEAU[n + 1],
+    )
+
+plt.xlabel("depth")
+plt.ylabel(r"$\log$(oxygen)")
+
+plt.legend(loc=(0.28, 0.72), ncol=2)
+
+to_save = HERE / "analysis" / "old" / f"oxy_good_fit.pdf"
+
+plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
 
 plt.show()
 

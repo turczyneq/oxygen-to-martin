@@ -25,21 +25,21 @@ argo = Argo()
 profiles_papa = argo.select_profiles(
     lon_lim=[-147, -143],
     lat_lim=[48, 52],
-    start_date="2018-01-01",
+    start_date="2010-01-01",
     type="bgc",
 )
 
 profiles_aloha = argo.select_profiles(
     lon_lim=[-160, -156],
     lat_lim=[20, 25],
-    start_date="2018-01-01",
+    start_date="2010-01-01",
     type="bgc",
 )
 
 profiles_papso = argo.select_profiles(
     lon_lim=[-19, -16],
     lat_lim=[48, 52],
-    start_date="2018-01-01",
+    start_date="2010-01-01",
     type="bgc",
 )
 
