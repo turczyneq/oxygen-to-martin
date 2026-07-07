@@ -248,7 +248,7 @@ def create_X_matrix(
             horizontal_dict[f"depth_coeff_north_{n}"] = (
                 horizontal_dict["intercept_north"] * depth_dict[f"depth_coeff_{n}"]
             )
-            
+
         for n in range(len(depth_bins_list) - 1):
             horizontal_dict[f"depth_coeff_east_{n}"] = (
                 horizontal_dict["intercept_east"] * depth_dict[f"depth_coeff_{n}"]
@@ -318,8 +318,8 @@ def get_depth_series(t):
     }
 
     horizontal_dict = {
-        "norhtings_wrt_station": df_plot_avg_time["intercept"] * 0,
-        "eastings_wrt_station": df_plot_avg_time["intercept"] * 0,
+        "intercept_north": df_plot_avg_time["intercept"] * 0,
+        "intercept_east": df_plot_avg_time["intercept"] * 0,
     }
 
     for n in range(len(depth_bins_list) - 1):
@@ -381,8 +381,8 @@ def get_days_series(z):
     }
 
     horizontal_dict = {
-        "norhtings_wrt_station": df_plot_avg_time["intercept"] * 0,
-        "eastings_wrt_station": df_plot_avg_time["intercept"] * 0,
+        "intercept_north": df_plot_avg_time["intercept"] * 0,
+        "intercept_east": df_plot_avg_time["intercept"] * 0,
     }
 
     for n in range(len(depth_bins_list) - 1):
