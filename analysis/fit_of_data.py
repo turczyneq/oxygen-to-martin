@@ -248,7 +248,8 @@ def create_X_matrix(
             horizontal_dict[f"depth_coeff_north_{n}"] = (
                 horizontal_dict["intercept_north"] * depth_dict[f"depth_coeff_{n}"]
             )
-
+            
+        for n in range(len(depth_bins_list) - 1):
             horizontal_dict[f"depth_coeff_east_{n}"] = (
                 horizontal_dict["intercept_east"] * depth_dict[f"depth_coeff_{n}"]
             )
