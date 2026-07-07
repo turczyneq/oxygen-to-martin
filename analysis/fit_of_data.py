@@ -163,7 +163,9 @@ def create_X_matrix_rows(row):
     return pd.Series(new_row)
 
 
-def create_X_matrix(df_station, adjust_seazonality=True, adjust_float_id=True):
+def create_X_matrix(
+    df_station, adjust_seazonality=True, adjust_float_id=True, adjust_horizontal=True
+):
 
     X_matrix = pd.DataFrame()
 
@@ -190,8 +192,6 @@ def create_X_matrix(df_station, adjust_seazonality=True, adjust_float_id=True):
     # ===========================
 
     if adjust_seazonality:
-        cos_dict = {}
-        sin_dict = {}
 
         sin_dict = {
             "intercept_sin": np.sin(
@@ -230,6 +230,34 @@ def create_X_matrix(df_station, adjust_seazonality=True, adjust_float_id=True):
 
         X_matrix = pd.concat(
             [X_matrix, float_df],
+            axis=1,
+        )
+
+    # ===========================
+    # adjust for northing/southing
+    # ===========================
+
+    if adjust_horizontal:
+
+        horizontal_dict = {
+            "intercept_north": df_station["norhtings_wrt_station"].pint.m,
+            "intercept_east": df_station["eastings_wrt_station"].pint.m,
+        }
+
+        for n in range(len(depth_bins_list) - 1):
+            horizontal_dict[f"depth_coeff_north_{n}"] = (
+                horizontal_dict["intercept_north"] * depth_dict[f"depth_coeff_{n}"]
+            )
+
+            horizontal_dict[f"depth_coeff_east_{n}"] = (
+                horizontal_dict["intercept_east"] * depth_dict[f"depth_coeff_{n}"]
+            )
+
+        X_matrix = pd.concat(
+            [
+                X_matrix,
+                pd.DataFrame(horizontal_dict),
+            ],
             axis=1,
         )
 
@@ -288,12 +316,27 @@ def get_depth_series(t):
         for float_id in floats_ids
     }
 
+    horizontal_dict = {
+        "norhtings_wrt_station": df_plot_avg_time["intercept"] * 0,
+        "eastings_wrt_station": df_plot_avg_time["intercept"] * 0,
+    }
+
+    for n in range(len(depth_bins_list) - 1):
+        horizontal_dict[f"depth_coeff_north_{n}"] = (
+            horizontal_dict["intercept_north"] * df_plot_avg_time[f"depth_coeff_{n}"]
+        )
+
+        horizontal_dict[f"depth_coeff_east_{n}"] = (
+            horizontal_dict["intercept_east"] * df_plot_avg_time[f"depth_coeff_{n}"]
+        )
+
     df_plot_avg_time = pd.concat(
         [
             df_plot_avg_time,
             pd.DataFrame(cos_dict),
             pd.DataFrame(sin_dict),
             pd.DataFrame(float_dict),
+            pd.DataFrame(horizontal_dict),
         ],
         axis=1,
     )
@@ -336,12 +379,27 @@ def get_days_series(z):
         for float_id in floats_ids
     }
 
+    horizontal_dict = {
+        "norhtings_wrt_station": df_plot_avg_time["intercept"] * 0,
+        "eastings_wrt_station": df_plot_avg_time["intercept"] * 0,
+    }
+
+    for n in range(len(depth_bins_list) - 1):
+        horizontal_dict[f"depth_coeff_north_{n}"] = (
+            horizontal_dict["intercept_north"] * df_plot_avg_time[f"depth_coeff_{n}"]
+        )
+
+        horizontal_dict[f"depth_coeff_east_{n}"] = (
+            horizontal_dict["intercept_east"] * df_plot_avg_time[f"depth_coeff_{n}"]
+        )
+
     df_plot_avg_time = pd.concat(
         [
             df_plot_avg_time,
             pd.DataFrame(cos_dict),
             pd.DataFrame(sin_dict),
             pd.DataFrame(float_dict),
+            pd.DataFrame(horizontal_dict),
         ],
         axis=1,
     )
@@ -380,8 +438,196 @@ def get_seasonality():
         / total_amplitude
     )
 
-    return cos_amplitude, sin_amplitude, total_amplitude, total_amplitude_sem
+    return (
+        cos_amplitude,
+        cos_amplitude_sem,
+        sin_amplitude,
+        sin_amplitude_sem,
+        total_amplitude,
+        total_amplitude_sem,
+    )
 
+
+def make_seazonal_plot():
+    (
+        cos_amplitude,
+        cos_amplitude_sem,
+        sin_amplitude,
+        sin_amplitude_sem,
+        total_amplitude,
+        total_amplitude_sem,
+    ) = get_seasonality()
+
+    plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+
+    plt.plot(
+        zargs, cos_amplitude, ls="-", label="cos amplitude", marker="None", c=TABLEAU[0]
+    )
+
+    plt.plot(
+        zargs,
+        cos_amplitude - cos_amplitude_sem,
+        ls="--",
+        marker="None",
+        label=f"error of cos amplitude",
+        c=TABLEAU[0],
+    )
+
+    plt.plot(
+        zargs,
+        cos_amplitude + cos_amplitude_sem,
+        ls="--",
+        marker="None",
+        c=TABLEAU[0],
+    )
+
+    plt.plot(
+        zargs,
+        sin_amplitude,
+        ls="-",
+        label="sin amplitude",
+        marker="None",
+        c=TABLEAU[1],
+    )
+
+    plt.plot(
+        zargs,
+        sin_amplitude - sin_amplitude_sem,
+        ls="--",
+        marker="None",
+        label=f"error of sin amplitude",
+        c=TABLEAU[1],
+    )
+
+    plt.plot(
+        zargs,
+        sin_amplitude + sin_amplitude_sem,
+        ls="--",
+        marker="None",
+        c=TABLEAU[1],
+    )
+
+    plt.xlabel("depth")
+    plt.ylabel("log(oxygen)")
+
+    plt.legend(loc=(0.7, 0.8))
+
+    to_save = HERE / "analysis" / "old" / f"cos_sin.pdf"
+    plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
+
+    plt.show()
+
+    return None
+
+
+def make_depth_dependence():
+    plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+
+    plt.scatter(
+        papa_df_full["depth"].pint.m,
+        np.log(papa_df_full["oxygen"].pint.m),
+        c=TABLEAU[0],
+        rasterized=True,
+    )
+
+    for n, t in enumerate([0, 365 / 4, 365 / 2, 365 * (3 / 4)]):
+        df_plot_avg_time_prediction = get_depth_series(t)
+        plt.plot(
+            zargs,
+            df_plot_avg_time_prediction["mean"],
+            ls="-",
+            lw=3,
+            label=f"mean for t = {t} days",
+            c=TABLEAU[n + 1],
+            marker="None",
+        )
+
+        plt.plot(
+            zargs,
+            df_plot_avg_time_prediction["mean_ci_lower"],
+            ls="--",
+            marker="None",
+            label=f"mean_ci_lower, t = {t} days",
+            c=TABLEAU[n + 1],
+        )
+
+        plt.plot(
+            zargs,
+            df_plot_avg_time_prediction["mean_ci_upper"],
+            ls="--",
+            marker="None",
+            label=f"mean_ci_upper, t = {t} days",
+            c=TABLEAU[n + 1],
+        )
+
+    plt.xlabel("depth")
+    plt.ylabel(r"$\log$(oxygen)")
+
+    plt.legend(loc=(0.28, 0.72), ncol=2)
+
+    to_save = HERE / "analysis" / "old" / f"oxy_good_fit.pdf"
+
+    plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
+
+    plt.show()
+
+    return None
+
+
+def make_horizontal_dependence():
+    plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+
+    plt.scatter(
+        papa_df_full["eastings_wrt_station"].pint.m,
+        np.log(papa_df_full["oxygen"].pint.m),
+        c=TABLEAU[0],
+        rasterized=True,
+    )
+
+    for n, t in enumerate([0, 365 / 4, 365 / 2, 365 * (3 / 4)]):
+        df_plot_avg_time_prediction = get_depth_series(t)
+        plt.plot(
+            zargs,
+            df_plot_avg_time_prediction["mean"],
+            ls="-",
+            lw=3,
+            label=f"mean for t = {t} days",
+            c=TABLEAU[n + 1],
+            marker="None",
+        )
+
+        plt.plot(
+            zargs,
+            df_plot_avg_time_prediction["mean_ci_lower"],
+            ls="--",
+            marker="None",
+            label=f"mean_ci_lower, t = {t} days",
+            c=TABLEAU[n + 1],
+        )
+
+        plt.plot(
+            zargs,
+            df_plot_avg_time_prediction["mean_ci_upper"],
+            ls="--",
+            marker="None",
+            label=f"mean_ci_upper, t = {t} days",
+            c=TABLEAU[n + 1],
+        )
+
+    plt.xlabel("depth")
+    plt.ylabel(r"$\log$(oxygen)")
+
+    plt.legend(loc=(0.28, 0.72), ncol=2)
+
+    to_save = HERE / "analysis" / "old" / f"oxy_good_fit.pdf"
+
+    plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
+
+    plt.show()
+
+get_depth_series(0)
+
+raise RuntimeError
 
 # plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
 
@@ -427,89 +673,9 @@ def get_seasonality():
 
 # raise RuntimeError
 
-df_plot_avg_time_prediction = get_depth_series(
-    papa_df_full["day_of_year"].pint.m.mean()
-)
-
-cos_amplitude, sin_amplitude, total_amplitude, total_amplitude_sem = get_seasonality()
-
-plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
-
-plt.plot(
-    zargs,
-    cos_amplitude,
-    ls="-",
-    label="cos amplitude",
-)
-
-plt.plot(
-    zargs,
-    np.abs(sin_amplitude),
-    ls="-",
-    label="sin amplitude",
-)
-
-plt.xlabel("depth")
-plt.ylabel("log(oxygen)")
-
-plt.legend(loc=(0.8, 0.8))
-
-to_save = HERE / "analysis" / "old" / f"cos_sin.pdf"
-plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
-
-plt.show()
-
-plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
-
-plt.scatter(
-    papa_df_full["depth"].pint.m,
-    np.log(papa_df_full["oxygen"].pint.m),
-    c=TABLEAU[0],
-    rasterized=True,
-)
-
-for n, t in enumerate([0, 365 / 4, 365 / 2, 365 * (3 / 4)]):
-    df_plot_avg_time_prediction = get_depth_series(t)
-    plt.plot(
-        zargs,
-        df_plot_avg_time_prediction["mean"],
-        ls="-",
-        lw=3,
-        label=f"mean for t = {t} days",
-        c=TABLEAU[n + 1],
-        marker="None",
-    )
-
-    plt.plot(
-        zargs,
-        df_plot_avg_time_prediction["mean_ci_lower"],
-        ls="--",
-        marker="None",
-        label=f"mean_ci_lower, t = {t} days",
-        c=TABLEAU[n + 1],
-    )
-
-    plt.plot(
-        zargs,
-        df_plot_avg_time_prediction["mean_ci_upper"],
-        ls="--",
-        marker="None",
-        label=f"mean_ci_upper, t = {t} days",
-        c=TABLEAU[n + 1],
-    )
-
-plt.xlabel("depth")
-plt.ylabel(r"$\log$(oxygen)")
-
-plt.legend(loc=(0.28, 0.72), ncol=2)
-
-to_save = HERE / "analysis" / "old" / f"oxy_good_fit.pdf"
-
-plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
-
-plt.show()
-
-raise RuntimeError
+# df_plot_avg_time_prediction = get_depth_series(
+#     papa_df_full["day_of_year"].pint.m.mean()
+# )
 
 plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
 
