@@ -115,7 +115,7 @@ papa_df_full_shallow_bins = DEPTH_BIN_SIZE_SHALLOW * (
 papa_df_full_deep_bins = DEPTH_BIN_SIZE_DEEP * (
     (papa_df_full_deep / DEPTH_BIN_SIZE_DEEP).pint.m.round()
 )
-depth_bins_list = sorted(papa_df_full_shallow_bins.unique()) + sorted(
+depth_bins_list = sorted(papa_df_full_shallow_bins.unique())[:-1] + sorted(
     papa_df_full_deep_bins.unique()
 )
 # depth_bins_list = depth_bins_list[:-1]
