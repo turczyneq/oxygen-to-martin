@@ -44,8 +44,6 @@ DEPTH_BIN_TYPE_SWITH = 900
 TIME_BIN_SIZE = 30
 BIN_SIZE_TRAPS = 50
 
-# pandarallel.initialize(os.cpu_count() - 1)
-
 # =========================
 # Figure settings
 # =========================
@@ -118,13 +116,12 @@ papa_df_full_deep_bins = DEPTH_BIN_SIZE_DEEP * (
 depth_bins_list = sorted(papa_df_full_shallow_bins.unique())[:-1] + sorted(
     papa_df_full_deep_bins.unique()
 )
-# depth_bins_list = depth_bins_list[:-1]
 
 max_depth = np.max(papa_df_full["depth"].pint.m)
 
 floats_ids = papa_df_full["float_id"].unique()
 
-papa_df_full["date"] = pd.to_datetime(papa_df_full["date"])
+papa_df_full["date"] = pd.to_datetime(papa_df_full["date"], format='mixed')
 papa_df_full["day_from_start"] = (
     papa_df_full["date"] - papa_df_full["date"].min()
 ).dt.days.astype("pint[day]")
