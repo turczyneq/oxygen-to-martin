@@ -123,6 +123,7 @@ class OxygenDataStation:
         self.df["date"] = pd.to_datetime(self.df["date"], format="mixed")
         self.df["day_of_year"] = self.df["date"].dt.dayofyear.astype("pint[day]")
         self.max_depth = np.max(self.df["depth"].pint.m)
+        self.df['wmo_id'] = self.df["float_id"].str.split('_').str[0]
         self.floats_ids = self.df["float_id"].unique()
 
     def _compute_depth_bins(self):
@@ -217,7 +218,7 @@ class OxygenDataStation:
         # ===========================
 
         if adjust_float_id:
-            float_df = pd.get_dummies(self.df["float_id"], drop_first=True) * 1.0
+            float_df = pd.get_dummies(self.df["wmo_id"], drop_first=True) * 1.0
 
             X_matrix = pd.concat(
                 [X_matrix, float_df],
