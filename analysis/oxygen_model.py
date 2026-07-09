@@ -217,7 +217,7 @@ class OxygenDataStation:
         # ===========================
 
         if adjust_float_id:
-            float_df = pd.get_dummies(self.df["float_id"]) * 1.0
+            float_df = pd.get_dummies(self.df["float_id"], drop_first=True) * 1.0
 
             X_matrix = pd.concat(
                 [X_matrix, float_df],
