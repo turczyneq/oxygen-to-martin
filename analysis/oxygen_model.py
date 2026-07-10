@@ -28,8 +28,8 @@ STATIONS = {
     "papa": INPUT_FILE_ARGO_PAPA,
     "papso": INPUT_FILE_ARGO_PAPSO,
 }
-DEPTH_BIN_SIZE_SHALLOW = 50
-DEPTH_BIN_SIZE_DEEP = 100
+DEPTH_BIN_SIZE_SHALLOW = 100
+DEPTH_BIN_SIZE_DEEP = 200
 DEPTH_BIN_TYPE_SWITCH = 900
 
 TIME_BIN_SIZE = 30
@@ -113,7 +113,7 @@ class OxygenDataStation:
         self.X = self.create_X_matrix(
             adjust_seasonality=True, adjust_float_id=False, adjust_horizontal=False
         )
-        self.y = pd.DataFrame({"oxygen": self.df["oxygen"].pint.m})
+        self.y = pd.DataFrame({"oxygen": self.df["oxygen"].pint.m * 1.0e-5})
         self.model = sm.OLS(self.y, self.X).fit()
 
     def _prepare_data(self):
@@ -124,7 +124,7 @@ class OxygenDataStation:
         self.df["day_of_year"] = self.df["date"].dt.dayofyear.astype("pint[day]")
         self.max_depth = np.max(self.df["depth"].pint.m)
         self.df['wmo_id'] = self.df["float_id"].str.split('_').str[0]
-        self.floats_ids = self.df["float_id"].unique()
+        self.floats_ids = self.df["wmo_id"].unique()
 
     def _compute_depth_bins(self):
         """
@@ -664,7 +664,7 @@ if __name__ == "__main__":
     papa_oxygen = OxygenDataStation(papa_df_full)
 
     papa_oxygen.make_fit(
-        adjust_seasonality=True, adjust_float_id=False, adjust_horizontal=False
+        adjust_seasonality=True, adjust_float_id=True, adjust_horizontal=False
     )
 
     zargs = np.linspace(0, 2000, 1500)
