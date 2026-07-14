@@ -133,6 +133,8 @@ def create_value_matrix(
 
     depth_dict = {"intercept": np.ones_like(depth)}
 
+    # TODO change naming to depth_bottom_top or sth
+
     for n, depth_bin in enumerate(depth_bins[:-1]):
         depth_dict[f"depth_coeff_{n}"] = depth - depth_bin
         depth_dict[f"depth_coeff_{n}"] = (
@@ -140,7 +142,19 @@ def create_value_matrix(
             / vertical_normalisation
         )
 
+    # np.array - depth N
+    # np.array - bin_left M
+    # np.array - bin_right M    
+    # basis = np.clip(
+    #     (depth[:,np.newaxis] - bin_left[np.newaxis,:]) / (bin_right[np.newaxis,:] - bin_left[np.newaxis,:]),
+    # amin=0,amax=1) * (bin_right[np.newaxis,:] - bin_left[np.newaxis,:]) / vertical_normalisation
+    # pd.DataFrame(basis, columns = [f"depth_{l}_{u}" for (l,u) in zip(left,right)])
+
+
+    # df["costam"].clip(lower=a,upper=b)
+
     X_matrix = pd.DataFrame(depth_dict)
+    df_depth = pd.DataFrame(depth_dict)
 
     # ===========================
     # adjust for seazonality
@@ -151,20 +165,14 @@ def create_value_matrix(
         sin_dict = {"intercept_sin": np.sin((2 * np.pi / 365) * day_of_year)}
         cos_dict = {"intercept_cos": np.cos((2 * np.pi / 365) * day_of_year)}
 
-        for n in range(n_bins):
-            cos_dict[f"depth_coeff_cos_{n}"] = (
-                cos_dict["intercept_cos"] * depth_dict[f"depth_coeff_{n}"]
-            )
-
-            sin_dict[f"depth_coeff_sin_{n}"] = (
-                sin_dict["intercept_sin"] * depth_dict[f"depth_coeff_{n}"]
-            )
+        df_cos = (np.cos((2 * np.pi / 365) * day_of_year)).mul(df_depth,axis=1).add_prefix("cos_")
+        df_sin = (np.sin((2 * np.pi / 365) * day_of_year)).mul(df_depth,axis=1).add_prefix("sin_")
 
         X_matrix = pd.concat(
             [
                 X_matrix,
-                pd.DataFrame(cos_dict),
-                pd.DataFrame(sin_dict),
+                df_cos,
+                df_sin,
             ],
             axis=1,
         )
@@ -173,6 +181,9 @@ def create_value_matrix(
     # ===========================
 
     if adjust_float_id:
+
+        # TODO get_dummies has a feature for this
+
         # get dummies is incopatible with list of 0 in df["wmo_id"]
         # float_df = pd.get_dummies(df["wmo_id"], drop_first=True) * 1.0
 
@@ -191,6 +202,8 @@ def create_value_matrix(
     # ===========================
 
     if adjust_horizontal:
+
+        # TODO just like sin/cos
 
         horizontal_dict = {"intercept_north": norhtings_wrt_station}
 
@@ -219,6 +232,9 @@ def create_value_matrix(
 def make_fit(station_df, info_dict, print_summary=True, **kwargs):
 
     X = create_value_matrix(station_df, info_dict, **kwargs)
+
+    # TODO check if y has negative values - print cases where problems exist
+
     y = pd.DataFrame({"oxygen": np.log(station_df["oxygen"].pint.m)})
     model = sm.OLS(y, X).fit()
 
@@ -243,6 +259,10 @@ def get_depth_series(model, X_initial, info_dict, t, zargs, **kwargs):
 
 def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 
+    # TODO pandaic version
+    # test = pd.merge(pd.Series(5,name='a'), pd.Series(np.linspace(0, 365, 7),name='b'), how="cross")
+
+
     targs = np.linspace(0, 365, 500)
     z_tuple = [z * np.ones_like(targs) for z in zargs]
     t_tuple = [targs for z in zargs]
@@ -263,7 +283,14 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
     prediction["oxy_sem_to_average"] = (prediction["mean_se"] * prediction["oxy"]) ** 2
 
     mean_df = pd.DataFrame()
+
+    # TODO indicate if using transformed (log) dependent variable or derived (nonlog)
+
     mean_df["mean"] = prediction[["depth", "oxy"]].groupby(["depth"]).mean()
+
+    # TODO f(beta) = f(beta_0) + 1/2 d_beta_i d_beta_j f(beta_0) paramcov_ij
+
+
     mean_df["mean_se"] = np.sqrt(
         (prediction[["depth", "oxy_sem_to_average"]]).groupby(["depth"]).mean()
     )
