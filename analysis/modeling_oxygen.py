@@ -31,9 +31,21 @@ STATIONS = {
 DEPTH_BIN_SIZE_SHALLOW = 50
 DEPTH_BIN_SIZE_DEEP = 200
 DEPTH_BIN_TYPE_SWITCH = 900
+MAXIMAL_DEPTH = 2000
 
-TIME_BIN_SIZE = 30
-BIN_SIZE_TRAPS = 50
+BIN_LIST = [
+    n * DEPTH_BIN_SIZE_SHALLOW
+    for n in range(DEPTH_BIN_TYPE_SWITCH // DEPTH_BIN_SIZE_SHALLOW)
+]
+BIN_LIST = np.array(
+    BIN_LIST
+    + [
+        BIN_LIST[-1] + n * DEPTH_BIN_SIZE_DEEP
+        for n in range(
+            1, (MAXIMAL_DEPTH - DEPTH_BIN_TYPE_SWITCH) // DEPTH_BIN_SIZE_DEEP + 1
+        )
+    ]
+)
 
 
 # =========================
@@ -61,7 +73,7 @@ eddy_attenuation = from_constants("eddy_attenuation") * ureg("1/m")
 # =========================
 
 
-def _prepare_data(df):
+def _prepare_data(df, create_bins=False):
     """
     get dates, all float ids and max depth
     """
@@ -70,10 +82,17 @@ def _prepare_data(df):
     df_fixed["day_of_year"] = df_fixed["date"].dt.dayofyear.astype("pint[day]")
     df_fixed["wmo_id"] = df["float_id"].str.split("_").str[0]
 
-    return df_fixed
+    all_float_ids = df_fixed["wmo_id"].unique()
+
+    if create_bins:
+        bin_list = _create_bin_list(df_fixed)
+    else:
+        bin_list = BIN_LIST
+
+    return df_fixed, {"bin_list": bin_list, "all_float_ids": all_float_ids}
 
 
-def _prepare_data_analysis(
+def _create_bin_list(
     df,
     depth_type_switch=DEPTH_BIN_TYPE_SWITCH,
     depth_bin_size_shallow=DEPTH_BIN_SIZE_SHALLOW,
@@ -82,7 +101,6 @@ def _prepare_data_analysis(
     """
     create a depth bins
     """
-    df_prepared = _prepare_data(df)
 
     mask = df["depth"].pint.m <= depth_type_switch
     shallow_depths = df["depth"][mask]
@@ -96,9 +114,7 @@ def _prepare_data_analysis(
     )
     bin_list = np.array(sorted(shallow_bins.unique())[:-1] + sorted(deep_bins.unique()))
 
-    all_float_ids = df_prepared["wmo_id"].unique()
-
-    return df_prepared, {"bin_list": bin_list, "all_float_ids": all_float_ids}
+    return bin_list
 
 
 def create_value_matrix(
@@ -111,8 +127,6 @@ def create_value_matrix(
 
     depth_bins = info_dict["bin_list"]
     all_float_ids = info_dict["all_float_ids"]
-    X_matrix = pd.DataFrame()
-    n_bins = len(depth_bins) - 1
     widths = np.diff(depth_bins)
     vertical_normalisation = widths[-1]
 
@@ -131,16 +145,28 @@ def create_value_matrix(
     # fit a curve for depth
     # ===========================
 
-    depth_dict = {"intercept": np.ones_like(depth)}
+    depth = depth.to_numpy()
 
-    for n, depth_bin in enumerate(depth_bins[:-1]):
-        depth_dict[f"depth_coeff_{n}"] = depth - depth_bin
-        depth_dict[f"depth_coeff_{n}"] = (
-            np.clip(depth_dict[f"depth_coeff_{n}"], 0, widths[n])
-            / vertical_normalisation
+    bin_left = depth_bins[:-1]
+    bin_right = depth_bins[1:]
+    basis = (
+        np.clip(
+            (depth[:, np.newaxis] - bin_left[np.newaxis, :])
+            / (bin_right[np.newaxis, :] - bin_left[np.newaxis, :]),
+            0,
+            1,
         )
+        * (bin_right[np.newaxis, :] - bin_left[np.newaxis, :])
+        / vertical_normalisation
+    )
+    df_depth = pd.DataFrame(
+        basis,
+        columns=[f"depth_{round(l)}_{round(u)}" for (l, u) in zip(bin_left, bin_right)],
+        index=df.index,
+    )
+    df_depth["intercept"] = 1.0
 
-    X_matrix = pd.DataFrame(depth_dict)
+    X_matrix = df_depth.copy()
 
     # ===========================
     # adjust for seazonality
@@ -148,38 +174,28 @@ def create_value_matrix(
 
     if adjust_seasonality:
 
-        sin_dict = {"intercept_sin": np.sin((2 * np.pi / 365) * day_of_year)}
-        cos_dict = {"intercept_cos": np.cos((2 * np.pi / 365) * day_of_year)}
+        cos_series = np.cos((2 * np.pi / 365) * day_of_year)
+        sin_series = np.sin((2 * np.pi / 365) * day_of_year)
 
-        for n in range(n_bins):
-            cos_dict[f"depth_coeff_cos_{n}"] = (
-                cos_dict["intercept_cos"] * depth_dict[f"depth_coeff_{n}"]
-            )
-
-            sin_dict[f"depth_coeff_sin_{n}"] = (
-                sin_dict["intercept_sin"] * depth_dict[f"depth_coeff_{n}"]
-            )
+        df_cos = df_depth.mul(cos_series, axis=0).add_prefix("cos_")
+        df_sin = df_depth.mul(sin_series, axis=0).add_prefix("sin_")
 
         X_matrix = pd.concat(
-            [
-                X_matrix,
-                pd.DataFrame(cos_dict),
-                pd.DataFrame(sin_dict),
-            ],
+            [X_matrix, df_cos, df_sin],
             axis=1,
         )
+
     # ===========================
     # adjust for float id
     # ===========================
 
     if adjust_float_id:
         # get dummies is incopatible with list of 0 in df["wmo_id"]
-        # float_df = pd.get_dummies(df["wmo_id"], drop_first=True) * 1.0
+        # float_df = (pd.get_dummies(df["wmo_id"], drop_first=True) * 1.0)
 
         float_dict = {}
         for float_id in all_float_ids[1:]:
             float_dict[float_id] = (df["wmo_id"] == float_id) * 1.0
-        float_df = pd.DataFrame(float_dict)
 
         X_matrix = pd.concat(
             [X_matrix, pd.DataFrame(float_dict)],
@@ -192,24 +208,11 @@ def create_value_matrix(
 
     if adjust_horizontal:
 
-        horizontal_dict = {"intercept_north": norhtings_wrt_station}
-
-        for n in range(n_bins):
-            horizontal_dict[f"depth_coeff_north_{n}"] = (
-                horizontal_dict["intercept_north"] * depth_dict[f"depth_coeff_{n}"]
-            )
-
-        horizontal_dict["intercept_east"] = eastings_wrt_station
-        for n in range(n_bins):
-            horizontal_dict[f"depth_coeff_east_{n}"] = (
-                horizontal_dict["intercept_east"] * depth_dict[f"depth_coeff_{n}"]
-            )
+        df_north = df_depth.mul(norhtings_wrt_station, axis=0).add_prefix("north_")
+        df_east = df_depth.mul(eastings_wrt_station, axis=0).add_prefix("east_")
 
         X_matrix = pd.concat(
-            [
-                X_matrix,
-                pd.DataFrame(horizontal_dict),
-            ],
+            [X_matrix, df_north, df_east],
             axis=1,
         )
 
@@ -219,7 +222,14 @@ def create_value_matrix(
 def make_fit(station_df, info_dict, print_summary=True, **kwargs):
 
     X = create_value_matrix(station_df, info_dict, **kwargs)
-    y = pd.DataFrame({"oxygen": np.log(station_df["oxygen"].pint.m)})
+
+    oxy = station_df["oxygen"].pint.m
+    mask = oxy <= 0
+
+    if mask.any():
+        raise ValueError("oxy concentration below zero, fit failed")
+
+    y = pd.DataFrame({"oxygen": np.log(oxy)})
     model = sm.OLS(y, X).fit()
 
     if print_summary:
@@ -228,10 +238,15 @@ def make_fit(station_df, info_dict, print_summary=True, **kwargs):
     return model, X
 
 
+def _prepare_fitting_array(z, t):
+    return pd.merge(
+        pd.Series(z, name="depth"), pd.Series(t, name="day_of_year"), how="cross"
+    )
+
+
 def get_depth_series(model, X_initial, info_dict, t, zargs, **kwargs):
 
-    to_prediction_matrix = pd.DataFrame({"depth": zargs})
-    to_prediction_matrix["day_of_year"] = t
+    to_prediction_matrix = _prepare_fitting_array(zargs, t)
     to_prediction_matrix["wmo_id"] = 0
     to_prediction_matrix["norhtings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
@@ -243,14 +258,14 @@ def get_depth_series(model, X_initial, info_dict, t, zargs, **kwargs):
 
 def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 
-    targs = np.linspace(0, 365, 500)
-    z_tuple = [z * np.ones_like(targs) for z in zargs]
-    t_tuple = [targs for z in zargs]
-    zcol = np.hstack(z_tuple)
-    tcol = np.hstack(t_tuple)
+    print(
+        "WARNING! This function operates on oxy, not log(oxy)\n",
+        "keep this in mind when doing anything further",
+    )
 
-    to_prediction_matrix = pd.DataFrame({"depth": zcol})
-    to_prediction_matrix["day_of_year"] = tcol
+    targs = np.linspace(0, 365, 500)
+
+    to_prediction_matrix = _prepare_fitting_array(zargs, targs)
     to_prediction_matrix["wmo_id"] = 0
     to_prediction_matrix["norhtings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
@@ -258,15 +273,29 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
     to_predict = create_value_matrix(to_prediction_matrix, info_dict, **kwargs)
 
     prediction = model.get_prediction(to_predict[X_initial.columns]).summary_frame()
-    prediction["depth"] = zcol
+    prediction["depth"] = to_prediction_matrix["depth"]
+
+    # =====================================
+    # WARNING! from now on we operate on oxy, not log(oxy)
+    # =====================================
+
     prediction["oxy"] = np.exp(prediction["mean"])
-    prediction["oxy_sem_to_average"] = (prediction["mean_se"] * prediction["oxy"]) ** 2
+
+    # compute sem (hopefully TODO discuss this)
+
+    cov = papa_oxygen.cov_params()
+    prediction["oxy_var"] = (to_predict @ cov * to_predict).sum(axis=1) * prediction[
+        "oxy"
+    ] ** 2
+
+    temp_to_var = to_predict.mul(prediction["oxy"], axis=0)
+    temp_to_var["depth"] = to_prediction_matrix["depth"]
+    term_to_square = temp_to_var.groupby(["depth"]).mean()
 
     mean_df = pd.DataFrame()
     mean_df["mean"] = prediction[["depth", "oxy"]].groupby(["depth"]).mean()
-    mean_df["mean_se"] = np.sqrt(
-        (prediction[["depth", "oxy_sem_to_average"]]).groupby(["depth"]).mean()
-    )
+
+    mean_df["mean_se"] = np.sqrt((term_to_square @ cov * term_to_square).sum(axis=1))
     mean_df = mean_df.reset_index()
     mean_df["depth"] = zargs
 
@@ -275,8 +304,7 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 
 def get_days_series(model, X_initial, info_dict, z, targs, **kwargs):
 
-    to_prediction_matrix = pd.DataFrame({"day_of_year": targs})
-    to_prediction_matrix["depth"] = z
+    to_prediction_matrix = _prepare_fitting_array(z, targs)
     to_prediction_matrix["wmo_id"] = 0
     to_prediction_matrix["norhtings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
@@ -325,6 +353,8 @@ def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
     depth_bins = info_dict["bin_list"]
     widths = np.diff(depth_bins)
     vertical_normalisation = widths[-1]
+    bin_left = depth_bins[:-1]
+    bin_right = depth_bins[1:]
 
     depth_units = units_dict["depth"]
     oxygen_units = units_dict["oxygen"]
@@ -332,15 +362,25 @@ def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
 
     # Compute carbon flux (for refference see paper TODO) in the middle of depth bins
 
-    zargs = (depth_bins[1:] + depth_bins[:-1]) / 2
+    zargs = (bin_left + bin_right) / 2
     avg = get_average_series(model, X_initial, info_dict, zargs, **kwargs)
 
     derivatives = (
-        np.array([model.params[f"depth_coeff_{n}"] for n in range(len(depth_bins) - 1)])
+        np.array(
+            [
+                model.params[f"depth_{round(l)}_{round(u)}"]
+                for (l, u) in zip(bin_left, bin_right)
+            ]
+        )
         / vertical_normalisation
     )
     derivatives_se = (
-        np.array([model.bse[f"depth_coeff_{n}"] for n in range(len(depth_bins) - 1)])
+        np.array(
+            [
+                model.bse[f"depth_{round(l)}_{round(u)}"]
+                for (l, u) in zip(bin_left, bin_right)
+            ]
+        )
         / vertical_normalisation
     )
 
@@ -388,7 +428,7 @@ if __name__ == "__main__":
         "===================================================================================\n",
     )
     papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
-    papa_df, info_dict = _prepare_data_analysis(papa_df_raw)
+    papa_df, info_dict = _prepare_data(papa_df_raw)
 
     adjustments = {"adjust_horizontal": False}
     units_dict = {
