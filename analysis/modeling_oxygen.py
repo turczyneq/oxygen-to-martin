@@ -424,7 +424,7 @@ def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
 if __name__ == "__main__":
     print(
         " ===================================================================================\n",
-        "This is a test run, some things in papa station will be computed to see if the class works\n",
+        "This is a test run, some things in papa station will be computed to see if the functions work\n",
         "===================================================================================\n",
     )
     papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
