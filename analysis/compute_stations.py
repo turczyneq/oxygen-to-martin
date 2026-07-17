@@ -1,4 +1,4 @@
-from oxygen_model import OxygenDataStation
+import modeling_oxygen as oxy
 
 import pint_csv
 from pathlib import Path
@@ -17,19 +17,17 @@ INPUT_FILE_ARGO_PAPSO = HERE / "data" / "argo_papso.csv"
 INPUT_FILE_CONSTANTS = HERE / "physical_values.json"
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
-OUTPUT_FILE_LOC = HERE / "graphics"
+OUTPUT_FILE_LOC = HERE / "analysis" / "results"
+AVERAGE_OXYGEN_OUTPUT = OUTPUT_FILE_LOC / "average_days_argo.csv"
+CARBON_FLUX_OUTPUT = OUTPUT_FILE_LOC / f"carbon_flu_argo.csv"
 
 STATIONS = {
     "aloha": INPUT_FILE_ARGO_ALOHA,
     "papa": INPUT_FILE_ARGO_PAPA,
     "papso": INPUT_FILE_ARGO_PAPSO,
 }
-DEPTH_BIN_SIZE_SHALLOW = 50
-DEPTH_BIN_SIZE_DEEP = 100
-DEPTH_BIN_TYPE_SWITCH = 900
 
-TIME_BIN_SIZE = 30
-BIN_SIZE_TRAPS = 50
+BIN_LIST = oxy.BIN_LIST
 
 # =========================
 # Physical quantities
@@ -51,44 +49,50 @@ eddy_quiescent = from_constants("eddy_quiescent") * ureg("m^2/s")
 eddy_attenuation = from_constants("eddy_attenuation") * ureg("1/m")
 
 # =========================
-# Import and make fits of stations, and compute carbon flux
+# Import and make fits of argo, and compute carbon flux
 # =========================
 
 oxygen_data = {
-    station: OxygenDataStation(pint_csv.pint_pandas_from_csv(station_path))
+    station: pint_csv.pint_pandas_from_csv(station_path)
     for station, station_path in STATIONS.items()
 }
 
 times = {
-    "0": 0,
-    "365 / 4": 365 / 4,
-    "365 / 2": 365 / 2,
-    "365 (3 / 4)": 365 * (3 / 4),
+    "jan": 0.0,
+    "apr": 365 / 4,
+    "jul": 365 / 2,
+    "oct": 365 * (3 / 4),
 }
 
-for station, station_model in oxygen_data.items():
+papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
+papa_df, info_dict = oxy._prepare_data(papa_df_raw)
 
-    save_path_oxy_time = HERE / "analysis" / "results" / f"oxygen_prediction_time_argo_{station}.csv"
-    save_path_oxy_avg = HERE / "analysis" / "results" / f"oxygen_prediction_avg_argo_{station}.csv"
-    save_path_carbon_flux = HERE / "analysis" / "results" / f"carbon_flux_{station}.csv"
-    zargs = np.linspace(0, station_model.max_depth, 2000)
+units_dict = {
+    "oxygen": papa_df_raw["oxygen"].pint.units,
+    "depth": papa_df_raw["depth"].pint.units,
+}
 
-    # ============================
-    # WARNING! make_fit() with all adjustments is computationaly expensive
-    # ============================
-    # station_model.make_fit()
+papa_oxygen, X = oxy.make_fit(papa_df, info_dict)
 
-    predictions = []
+zargs = np.linspace(0, 2000, 1500)
+zargs_small = np.linspace(0, 2000, 500)
+targs = np.linspace(0, 365, 365)
 
-    for label, t in times.items():
-        df = station_model.get_depth_series(t, zargs)
-        df["time"] = label
-        predictions.append(df)
+different_times = {}
+for key, t in times.items():
+    different_times[key] = oxy.get_depth_series_exponentiated(
+        papa_oxygen, X, info_dict, t, zargs
+    )
+    different_times[key] = oxy.assign_units(different_times[key], units_dict)
 
-    oxy_prediction = pd.concat(predictions, ignore_index=True)
-    average_oxy = station_model.get_average_depth_series(zargs)
-    carbon_flux = station_model.compute_flux()
+average_depth = oxy.get_average_series(papa_oxygen, X, info_dict, zargs_small)
+average_depth = oxy.assign_units(average_depth, units_dict)
 
-    pint_csv.pint_pandas_to_csv(oxy_prediction, save_path_oxy_time, index=False)
-    pint_csv.pint_pandas_to_csv(average_oxy, save_path_oxy_avg, index=False)
-    pint_csv.pint_pandas_to_csv(carbon_flux, save_path_carbon_flux, index=False)
+carbon_flux = oxy.compute_flux(papa_oxygen, X, info_dict, units_dict)
+
+for key, data in different_times.items():
+    to_save = OUTPUT_FILE_LOC / f"{key}_argo.csv"
+    pint_csv.pint_pandas_to_csv(data, to_save, index=False)
+
+pint_csv.pint_pandas_to_csv(average_depth, AVERAGE_OXYGEN_OUTPUT, index=False)
+pint_csv.pint_pandas_to_csv(carbon_flux, CARBON_FLUX_OUTPUT, index=False)

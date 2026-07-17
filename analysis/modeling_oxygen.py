@@ -208,8 +208,15 @@ def create_value_matrix(
 
     if adjust_horizontal:
 
-        df_north = df_depth.mul(norhtings_wrt_station, axis=0).add_prefix("north_")
-        df_east = df_depth.mul(eastings_wrt_station, axis=0).add_prefix("east_")
+        north_norm = norhtings_wrt_station.max() - norhtings_wrt_station.min() + 1e-5
+        east_norm = eastings_wrt_station.max() - eastings_wrt_station.min() + 1e-5
+
+        df_north = df_depth.mul(norhtings_wrt_station / north_norm, axis=0).add_prefix(
+            "north_"
+        )
+        df_east = df_depth.mul(eastings_wrt_station / east_norm, axis=0).add_prefix(
+            "east_"
+        )
 
         X_matrix = pd.concat(
             [X_matrix, df_north, df_east],
@@ -256,6 +263,35 @@ def get_depth_series(model, X_initial, info_dict, t, zargs, **kwargs):
     return model.get_prediction(to_predict[X_initial.columns]).summary_frame()
 
 
+def get_depth_series_exponentiated(model, X_initial, info_dict, t, zargs, **kwargs):
+
+    print(
+        "WARNING! This function operates on oxy, not log(oxy)\n",
+        "keep this in mind when doing anything further",
+    )
+
+    to_prediction_matrix = _prepare_fitting_array(zargs, t)
+    to_prediction_matrix["wmo_id"] = 0
+    to_prediction_matrix["norhtings_wrt_station"] = 0
+    to_prediction_matrix["eastings_wrt_station"] = 0
+
+    to_predict = create_value_matrix(to_prediction_matrix, info_dict, **kwargs)
+
+    log_prediction = model.get_prediction(to_predict[X_initial.columns]).summary_frame()
+
+    prediction = pd.DataFrame()
+
+    prediction["depth"] = to_prediction_matrix["depth"]
+    prediction["oxygen"] = np.exp(log_prediction["mean"])
+
+    cov = model.cov_params()
+    prediction["oxygen_se"] = (
+        np.sqrt((to_predict @ cov * to_predict).sum(axis=1)) * prediction["oxygen"]
+    )
+
+    return prediction
+
+
 def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 
     print(
@@ -279,23 +315,23 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
     # WARNING! from now on we operate on oxy, not log(oxy)
     # =====================================
 
-    prediction["oxy"] = np.exp(prediction["mean"])
+    prediction["oxygen"] = np.exp(prediction["mean"])
 
     # compute sem (hopefully TODO discuss this)
 
-    cov = papa_oxygen.cov_params()
-    prediction["oxy_var"] = (to_predict @ cov * to_predict).sum(axis=1) * prediction[
-        "oxy"
+    cov = model.cov_params()
+    prediction["oxygen_var"] = (to_predict @ cov * to_predict).sum(axis=1) * prediction[
+        "oxygen"
     ] ** 2
 
-    temp_to_var = to_predict.mul(prediction["oxy"], axis=0)
+    temp_to_var = to_predict.mul(prediction["oxygen"], axis=0)
     temp_to_var["depth"] = to_prediction_matrix["depth"]
     term_to_square = temp_to_var.groupby(["depth"]).mean()
 
     mean_df = pd.DataFrame()
-    mean_df["mean"] = prediction[["depth", "oxy"]].groupby(["depth"]).mean()
+    mean_df["oxygen"] = prediction[["depth", "oxygen"]].groupby(["depth"]).mean()
 
-    mean_df["mean_se"] = np.sqrt((term_to_square @ cov * term_to_square).sum(axis=1))
+    mean_df["oxygen_se"] = np.sqrt((term_to_square @ cov * term_to_square).sum(axis=1))
     mean_df = mean_df.reset_index()
     mean_df["depth"] = zargs
 
@@ -386,11 +422,12 @@ def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
 
     result_dict = {
         "depth": zargs,
-        "oxygen": avg["mean"],
-        "oxygen_se": avg["mean_se"],
-        "oxy_derivative": derivatives * avg["mean"],
+        "oxygen": avg["oxygen"],
+        "oxygen_se": avg["oxygen_se"],
+        "oxy_derivative": derivatives * avg["oxygen"],
         "oxy_derivative_se": np.sqrt(
-            (derivatives_se * avg["mean"]) ** 2 + (derivatives * avg["mean_se"]) ** 2
+            (derivatives_se * avg["oxygen"]) ** 2
+            + (derivatives * avg["oxygen_se"]) ** 2
         ),
     }
     result_df = pd.DataFrame(result_dict)
@@ -419,6 +456,17 @@ def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
     result_df["carbon_flux_sem"] = kappa * result_df["oxy_derivative_se"]
 
     return result_df
+
+
+def assign_units(df, units_dict):
+    df = df.copy()
+    for key, unit in units_dict.items():
+        try:
+            df[key] = df[key].astype(f"pint[{unit}]")
+            df[key + "_se"] = df[key + "_se"].astype(f"pint[{unit}]")
+        except Exception:
+            pass
+    return df
 
 
 if __name__ == "__main__":
