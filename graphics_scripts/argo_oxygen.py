@@ -4,21 +4,30 @@ import matplotlib.colors as mcolors
 import pandas as pd
 import pint_csv
 
+# --- generate paths ---
+times = {"jan": 0.0, "apr": 365 / 4, "jul": 365 / 2, "oct": 365 * (3 / 4)}
+
 HERE = Path(__file__).resolve().parent.parent
 
-INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_aloha.csv"
-INPUT_FILE_ARGO_PAPA = HERE / "data" / "argo_papa.csv"
-INPUT_FILE_ARGO_PAPSO = HERE / "data" / "argo_papso.csv"
+INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_papa.csv"
+INPUT_FILE_RESULTS = HERE / "analysis" / "results"
 
+TIME_RESULTS_PATH = {
+    key: INPUT_FILE_RESULTS / f"{key}_argo.csv" for key in times.keys()
+}
+AVERAGE_OXYGEN_OUTPUT = INPUT_FILE_RESULTS / "average_days_argo.csv"
+
+# --- import data ---
+ARGO_OXYGEN = pint_csv.pint_pandas_from_csv(INPUT_FILE_ARGO_ALOHA)
+TIME_RESULTS = {
+    key: pint_csv.pint_pandas_from_csv(path) for key, path in TIME_RESULTS_PATH.items()
+}
+AVERAGE_OXYGEN = pint_csv.pint_pandas_from_csv(AVERAGE_OXYGEN_OUTPUT)
+
+# --- prepare style ---
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
 TABLEAU = list(mcolors.TABLEAU_COLORS)
-
-STATIONS = {
-    "aloha": INPUT_FILE_ARGO_ALOHA,
-    "papa": INPUT_FILE_ARGO_PAPA,
-    "papso": INPUT_FILE_ARGO_PAPSO,
-}
 
 FIGURE_WIDTH = 10
 FIGURE_HEIGHT = 6
@@ -26,43 +35,63 @@ FIGURE_HEIGHT = 6
 plt.style.use(STYLE_FILE)
 plt.rcParams.update({"lines.marker": ""})
 
+# --- make figure ---
 fig = plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
 
 n = 0
-for key, station_path in STATIONS.items():
-
-    station = pint_csv.pint_pandas_from_csv(station_path)
-
-    plt.scatter(
-        station["depth"].astype(float),
-        station["oxygen"].astype(float),
-        c=TABLEAU[n],
-        s=2,
-        rasterized=True,
-        label=f"all data, station {key}",
-    )
-
-    station["bin"] = pd.qcut(station["depth"], q=70)
-    average_station = pd.DataFrame()
-    average_station = (
-        station[["bin", "depth", "oxygen"]].groupby("bin", observed=False).agg("mean")
-    )
-
+for key, df in TIME_RESULTS.items():
     plt.plot(
-        average_station["depth"].astype(float),
-        average_station["oxygen"].astype(float),
-        c=TABLEAU[-n-1],
-        label=f"average, station {key}",
-        lw=3,
-        zorder=1,
+        df["depth"].pint.m,
+        df["oxygen"].pint.m,
+        c=TABLEAU[1 + n],
+        lw=1,
+        label=f"oxygen during {key}",
     )
-
     n += 1
+
+plt.plot(
+    AVERAGE_OXYGEN["depth"].pint.m,
+    AVERAGE_OXYGEN["oxygen"].pint.m,
+    c='k',
+    label=f"average over time",
+    lw=3,
+    zorder=99,
+)
+
+plt.plot(
+    AVERAGE_OXYGEN["depth"].pint.m,
+    AVERAGE_OXYGEN["oxygen"].pint.m - AVERAGE_OXYGEN["oxygen_se"].pint.m,
+    c="k",
+    label=f"uncertainty of average",
+    lw=0.5,
+    ls="--",
+    zorder=99,
+)
+
+plt.plot(
+    AVERAGE_OXYGEN["depth"].pint.m,
+    AVERAGE_OXYGEN["oxygen"].pint.m + AVERAGE_OXYGEN["oxygen_se"].pint.m,
+    c="k",
+    lw=0.5,
+    ls="--",
+    zorder=99,
+)
+
+plt.scatter(
+    ARGO_OXYGEN["depth"].pint.m,
+    ARGO_OXYGEN["oxygen"].pint.m,
+    alpha=1.0,
+    s=1,
+    edgecolors=None,
+    rasterized=True,
+    label="argo floats results",
+    zorder=0,
+)
 
 plt.legend(loc=(0.7, 0.4))
 
-plt.xlim(5, 2000)
-plt.ylim(0, 330000)
+plt.xlim(0, 2000)
+plt.ylim(0, 340000)
 # plt.yscale("log")
 # plt.gca().invert_yaxis()
 

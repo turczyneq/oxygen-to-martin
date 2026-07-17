@@ -19,7 +19,7 @@ STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
 OUTPUT_FILE_LOC = HERE / "analysis" / "results"
 AVERAGE_OXYGEN_OUTPUT = OUTPUT_FILE_LOC / "average_days_argo.csv"
-CARBON_FLUX_OUTPUT = OUTPUT_FILE_LOC / f"carbon_flu_argo.csv"
+CARBON_FLUX_OUTPUT = OUTPUT_FILE_LOC / f"carbon_flux_argo.csv"
 
 STATIONS = {
     "aloha": INPUT_FILE_ARGO_ALOHA,
@@ -57,12 +57,7 @@ oxygen_data = {
     for station, station_path in STATIONS.items()
 }
 
-times = {
-    "jan": 0.0,
-    "apr": 365 / 4,
-    "jul": 365 / 2,
-    "oct": 365 * (3 / 4),
-}
+times = {"jan": 0.0, "apr": 365 / 4, "jul": 365 / 2, "oct": 365 * (3 / 4)}
 
 papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
 papa_df, info_dict = oxy._prepare_data(papa_df_raw)
