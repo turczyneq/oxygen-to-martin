@@ -453,7 +453,7 @@ def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
     result_df["carbon_flux"] = (
         result_df["carbon_flux"] - result_df["carbon_flux"].iloc[0]
     )
-    result_df["carbon_flux_sem"] = kappa * result_df["oxy_derivative_se"]
+    result_df["carbon_flux_se"] = kappa * result_df["oxy_derivative_se"]
 
     return result_df
 
