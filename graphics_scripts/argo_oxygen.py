@@ -17,6 +17,8 @@ TIME_RESULTS_PATH = {
 }
 AVERAGE_OXYGEN_OUTPUT = INPUT_FILE_RESULTS / "average_days_argo.csv"
 
+TO_SAVE = HERE / "graphics" / "argo_oxygen_concentration.pdf"
+
 # --- import data ---
 ARGO_OXYGEN = pint_csv.pint_pandas_from_csv(INPUT_FILE_ARGO_ALOHA)
 TIME_RESULTS = {
@@ -99,5 +101,4 @@ plt.ylim(0, 340000)
 plt.ylabel(r"oxygen concentration $O_2$ [$\mu\textrm{molO}_2/\textrm{m}^3$]")
 plt.xlabel(r"depth $z$ [$\textrm{m}$]")
 
-to_save = HERE / "graphics" / "argo_oxygen_concentration.pdf"
-plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
+plt.savefig(TO_SAVE, bbox_inches="tight", pad_inches=0.05)

@@ -390,49 +390,70 @@ def get_days_series(model, X_initial, info_dict, z, targs, **kwargs):
 
 def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
 
-    d0 = get_depth_series(model, X_initial, info_dict, 0, zargs, **kwargs)
-    d90 = get_depth_series(model, X_initial, info_dict, 365 / 4, zargs, **kwargs)
-    d180 = get_depth_series(model, X_initial, info_dict, 365 / 2, zargs, **kwargs)
-    d270 = get_depth_series(model, X_initial, info_dict, 365 * (3 / 4), zargs, **kwargs)
+    try:
+        if kwargs["adjust_seasonality"] == False:
+            raise ValueError("tou cannot study seasonality without adjusting for it")
+    except:
+        pass
 
-    cos_amplitude = (d0["mean"] - d180["mean"]) / 2
-    cos_amplitude_sem = np.sqrt(d0["mean_se"] ** 2 + d180["mean_se"] ** 2) / 2
+    beta = model.params
+    cov_matrix = model.cov_params()
 
-    sin_amplitude = (d90["mean"] - d270["mean"]) / 2
-    sin_amplitude_sem = np.sqrt(d90["mean_se"] ** 2 + d270["mean_se"] ** 2) / 2
+    df = pd.DataFrame()
+    df["depth"] = zargs
+    norm = np.diff(info_dict["bin_list"])[-1]
+    df_depth = _clip_depth_to_bins(zargs, info_dict["bin_list"], norm, df)
+    df_depth["intercept"] = 1.0
 
-    total_amplitude = np.sqrt(cos_amplitude**2 + sin_amplitude**2)
-    total_amplitude_sem = (
+    df_cos = df_depth.add_prefix("cos_")
+    df_sin = df_depth.add_prefix("sin_")
+
+    df["cos_amplitude"] = df_cos @ beta[df_cos.columns]
+    df["sin_amplitude"] = df_sin @ beta[df_sin.columns]
+
+    cov_cos = cov_matrix.loc[df_cos.columns, df_cos.columns]
+    cov_sin = cov_matrix.loc[df_sin.columns, df_sin.columns]
+    cos_var = (df_cos @ cov_cos * df_cos).sum(axis=1)
+    sin_var = (df_sin @ cov_sin * df_sin).sum(axis=1)
+
+    df["cos_amplitude_sem"] = np.sqrt(cos_var)
+    df["sin_amplitude_sem"] = np.sqrt(sin_var)
+
+    df["total_amplitude"] = np.sqrt(df["cos_amplitude"] ** 2 + df["sin_amplitude"] ** 2)
+    df["total_amplitude_sem"] = (
         np.sqrt(
-            (cos_amplitude * cos_amplitude_sem) ** 2
-            + (sin_amplitude * sin_amplitude_sem) ** 2
+            (df["cos_amplitude"] * df["cos_amplitude_sem"]) ** 2
+            + (df["sin_amplitude"] * df["sin_amplitude_sem"]) ** 2
         )
-        / total_amplitude
+        / df["total_amplitude"]
+    )
+    # ==========================================
+    # here phase is A sin(tau - delta)
+    # ==========================================
+
+    df["phase"] = np.atan2(df["cos_amplitude"], -df["sin_amplitude"])
+    df["phase_sem"] = np.minimum(
+        np.sqrt(
+            (1 / df["total_amplitude"] ** 2)
+            * (
+                (df["sin_amplitude"] * df["cos_amplitude_sem"] / df["sin_amplitude"])
+                ** 2
+                + (df["sin_amplitude_sem"] * df["cos_amplitude"] / df["sin_amplitude"])
+                ** 2
+            )
+        ),
+        np.sqrt(
+            (1 / df["total_amplitude"] ** 2)
+            * (
+                (df["sin_amplitude"] * df["cos_amplitude_sem"] / df["cos_amplitude"])
+                ** 2
+                + (df["sin_amplitude_sem"] * df["cos_amplitude"] / df["cos_amplitude"])
+                ** 2
+            )
+        ),
     )
 
-    phase = np.atan2(sin_amplitude, cos_amplitude)
-    phase_sem = np.sqrt(
-        (sin_amplitude**2 / total_amplitude**2)
-        * (
-            (sin_amplitude_sem / cos_amplitude) ** 2
-            + (sin_amplitude * cos_amplitude_sem / cos_amplitude**2) ** 2
-        )
-    )
-
-    resulting_df = pd.DataFrame(
-        {
-            "depth": zargs,
-            "cos_amplitude": cos_amplitude,
-            "cos_amplitude_sem": cos_amplitude_sem,
-            "sin_amplitude_sem": sin_amplitude_sem,
-            "sin_amplitude": sin_amplitude,
-            "total_amplitude": total_amplitude,
-            "total_amplitude_sem": total_amplitude_sem,
-            "phase": phase,
-            "phase_sem": phase_sem,
-        }
-    )
-    return resulting_df
+    return df
 
 
 def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
