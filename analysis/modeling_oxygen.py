@@ -73,6 +73,11 @@ eddy_attenuation = from_constants("eddy_attenuation") * ureg("1/m")
 # =========================
 
 
+def _float_averaging(df):
+    dummies = pd.get_dummies(df["wmo_id"], drop_first=True, dtype=float)
+    return dummies.mean()
+
+
 def _prepare_data(df, create_bins=False):
     """
     get dates, all float ids and max depth
@@ -84,12 +89,18 @@ def _prepare_data(df, create_bins=False):
 
     all_float_ids = df_fixed["wmo_id"].unique()
 
+    mean_floats = _float_averaging(df_fixed)
+
     if create_bins:
         bin_list = _create_bin_list(df_fixed)
     else:
         bin_list = BIN_LIST
 
-    return df_fixed, {"bin_list": bin_list, "all_float_ids": all_float_ids}
+    return df_fixed, {
+        "bin_list": bin_list,
+        "all_float_ids": all_float_ids,
+        "mean_floats": mean_floats,
+    }
 
 
 def _create_bin_list(
@@ -127,6 +138,7 @@ def create_value_matrix(
 
     depth_bins = info_dict["bin_list"]
     all_float_ids = info_dict["all_float_ids"]
+    mean_floats = info_dict["mean_floats"]
     widths = np.diff(depth_bins)
     vertical_normalisation = widths[-1]
 
@@ -190,17 +202,16 @@ def create_value_matrix(
     # ===========================
 
     if adjust_float_id:
-        # get dummies is incopatible with list of 0 in df["wmo_id"]
-        # float_df = (pd.get_dummies(df["wmo_id"], drop_first=True) * 1.0)
+        if df["wmo_id"].iloc[0] == "avg":
+            for float_id, mean in mean_floats.items():
+                X_matrix[float_id] = mean
 
-        float_dict = {}
-        for float_id in all_float_ids[1:]:
-            float_dict[float_id] = (df["wmo_id"] == float_id) * 1.0
-
-        X_matrix = pd.concat(
-            [X_matrix, pd.DataFrame(float_dict)],
-            axis=1,
-        )
+        else:
+            float_df = pd.get_dummies(df["wmo_id"], drop_first=True, dtype=float)
+            X_matrix = pd.concat(
+                [X_matrix, float_df],
+                axis=1,
+            )
 
     # ===========================
     # adjust for northing/southing
@@ -237,7 +248,7 @@ def make_fit(station_df, info_dict, print_summary=True, **kwargs):
         raise ValueError("oxy concentration below zero, fit failed")
 
     y = pd.DataFrame({"oxygen": np.log(oxy)})
-    model = sm.OLS(y, X).fit()
+    model = sm.OLS(y, X).fit(cov_type="HC3")
 
     if print_summary:
         print(model.summary())
@@ -254,7 +265,7 @@ def _prepare_fitting_array(z, t):
 def get_depth_series(model, X_initial, info_dict, t, zargs, **kwargs):
 
     to_prediction_matrix = _prepare_fitting_array(zargs, t)
-    to_prediction_matrix["wmo_id"] = 0
+    to_prediction_matrix["wmo_id"] = "avg"
     to_prediction_matrix["norhtings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
 
@@ -271,7 +282,7 @@ def get_depth_series_exponentiated(model, X_initial, info_dict, t, zargs, **kwar
     )
 
     to_prediction_matrix = _prepare_fitting_array(zargs, t)
-    to_prediction_matrix["wmo_id"] = 0
+    to_prediction_matrix["wmo_id"] = "avg"
     to_prediction_matrix["norhtings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
 
@@ -302,7 +313,7 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
     targs = np.linspace(0, 365, 500)
 
     to_prediction_matrix = _prepare_fitting_array(zargs, targs)
-    to_prediction_matrix["wmo_id"] = 0
+    to_prediction_matrix["wmo_id"] = "avg"
     to_prediction_matrix["norhtings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
 
@@ -341,7 +352,7 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 def get_days_series(model, X_initial, info_dict, z, targs, **kwargs):
 
     to_prediction_matrix = _prepare_fitting_array(z, targs)
-    to_prediction_matrix["wmo_id"] = 0
+    to_prediction_matrix["wmo_id"] = "avg"
     to_prediction_matrix["norhtings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
 

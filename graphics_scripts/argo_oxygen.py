@@ -82,10 +82,11 @@ plt.scatter(
     ARGO_OXYGEN["oxygen"].pint.m,
     alpha=1.0,
     s=1,
-    edgecolors=None,
+    edgecolors="none",
     rasterized=True,
     label="argo floats results",
     zorder=0,
+    c=TABLEAU[0]
 )
 
 plt.legend(loc=(0.7, 0.4))
