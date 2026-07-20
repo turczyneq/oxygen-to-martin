@@ -46,6 +46,9 @@ BIN_LIST = np.array(
         )
     ]
 )
+BIN_LIST_HORIZONTAL = np.array(
+    [n * DEPTH_BIN_SIZE_DEEP for n in range(MAXIMAL_DEPTH // DEPTH_BIN_SIZE_DEEP)]
+)
 
 
 # =========================
@@ -91,6 +94,17 @@ def _prepare_data(df, create_bins=False):
 
     mean_floats = _float_averaging(df_fixed)
 
+    north_norm = (
+        df_fixed["northings_wrt_station"].pint.m.max()
+        - df_fixed["northings_wrt_station"].pint.m.min()
+        + 1e-5
+    )
+    east_norm = (
+        df_fixed["eastings_wrt_station"].pint.m.max()
+        - df_fixed["eastings_wrt_station"].pint.m.min()
+        + 1e-5
+    )
+
     if create_bins:
         bin_list = _create_bin_list(df_fixed)
     else:
@@ -100,6 +114,9 @@ def _prepare_data(df, create_bins=False):
         "bin_list": bin_list,
         "all_float_ids": all_float_ids,
         "mean_floats": mean_floats,
+        "north_norm": north_norm,
+        "east_norm": east_norm,
+        "depth_bins_horizontal": BIN_LIST_HORIZONTAL,
     }
 
 
@@ -128,37 +145,7 @@ def _create_bin_list(
     return bin_list
 
 
-def create_value_matrix(
-    df,
-    info_dict,
-    adjust_seasonality=True,
-    adjust_float_id=True,
-    adjust_horizontal=True,
-):
-
-    depth_bins = info_dict["bin_list"]
-    all_float_ids = info_dict["all_float_ids"]
-    mean_floats = info_dict["mean_floats"]
-    widths = np.diff(depth_bins)
-    vertical_normalisation = widths[-1]
-
-    try:
-        depth = df["depth"].pint.m
-        day_of_year = df["day_of_year"].pint.m
-        norhtings_wrt_station = df["norhtings_wrt_station"].pint.m
-        eastings_wrt_station = df["eastings_wrt_station"].pint.m
-    except:
-        depth = df["depth"]
-        day_of_year = df["day_of_year"]
-        norhtings_wrt_station = df["norhtings_wrt_station"]
-        eastings_wrt_station = df["eastings_wrt_station"]
-
-    # ===========================
-    # fit a curve for depth
-    # ===========================
-
-    depth = depth.to_numpy()
-
+def _clip_depth_to_bins(depth, depth_bins, normalisation, df):
     bin_left = depth_bins[:-1]
     bin_right = depth_bins[1:]
     basis = (
@@ -169,13 +156,53 @@ def create_value_matrix(
             1,
         )
         * (bin_right[np.newaxis, :] - bin_left[np.newaxis, :])
-        / vertical_normalisation
+        / normalisation
     )
     df_depth = pd.DataFrame(
         basis,
         columns=[f"depth_{round(l)}_{round(u)}" for (l, u) in zip(bin_left, bin_right)],
         index=df.index,
     )
+    return df_depth
+
+
+def create_value_matrix(
+    df,
+    info_dict,
+    adjust_seasonality=True,
+    adjust_float_id=True,
+    adjust_horizontal=True,
+):
+
+    depth_bins = info_dict["bin_list"]
+    widths = np.diff(depth_bins)
+    vertical_normalisation = widths[-1]
+
+    all_float_ids = info_dict["all_float_ids"]
+    mean_floats = info_dict["mean_floats"]
+
+    north_norm = info_dict["north_norm"]
+    east_norm = info_dict["east_norm"]
+    depth_bins_horizontal = info_dict["depth_bins_horizontal"]
+
+    try:
+        depth = df["depth"].pint.m
+        day_of_year = df["day_of_year"].pint.m
+        northings_wrt_station = df["northings_wrt_station"].pint.m
+        eastings_wrt_station = df["eastings_wrt_station"].pint.m
+    except:
+        depth = df["depth"]
+        day_of_year = df["day_of_year"]
+        northings_wrt_station = df["northings_wrt_station"]
+        eastings_wrt_station = df["eastings_wrt_station"]
+
+    # ===========================
+    # fit a curve for depth
+    # ===========================
+
+    depth = depth.to_numpy()
+
+    df_depth = _clip_depth_to_bins(depth, depth_bins, vertical_normalisation, df)
     df_depth["intercept"] = 1.0
 
     X_matrix = df_depth.copy()
@@ -205,7 +232,6 @@ def create_value_matrix(
         if df["wmo_id"].iloc[0] == "avg":
             for float_id, mean in mean_floats.items():
                 X_matrix[float_id] = mean
-
         else:
             float_df = pd.get_dummies(df["wmo_id"], drop_first=True, dtype=float)
             X_matrix = pd.concat(
@@ -219,15 +245,16 @@ def create_value_matrix(
 
     if adjust_horizontal:
 
-        north_norm = norhtings_wrt_station.max() - norhtings_wrt_station.min() + 1e-5
-        east_norm = eastings_wrt_station.max() - eastings_wrt_station.min() + 1e-5
+        df_depth_horizontal = _clip_depth_to_bins(
+            depth, depth_bins_horizontal, vertical_normalisation, df
+        )
+        df_depth_horizontal["intercept"] = 1.0
 
-        df_north = df_depth.mul(norhtings_wrt_station / north_norm, axis=0).add_prefix(
-            "north_"
-        )
-        df_east = df_depth.mul(eastings_wrt_station / east_norm, axis=0).add_prefix(
-            "east_"
-        )
+        northings = (northings_wrt_station) / north_norm
+        eastings = (eastings_wrt_station) / east_norm
+
+        df_north = df_depth_horizontal.mul(northings, axis=0).add_prefix("north_")
+        df_east = df_depth_horizontal.mul(eastings, axis=0).add_prefix("east_")
 
         X_matrix = pd.concat(
             [X_matrix, df_north, df_east],
@@ -266,7 +293,7 @@ def get_depth_series(model, X_initial, info_dict, t, zargs, **kwargs):
 
     to_prediction_matrix = _prepare_fitting_array(zargs, t)
     to_prediction_matrix["wmo_id"] = "avg"
-    to_prediction_matrix["norhtings_wrt_station"] = 0
+    to_prediction_matrix["northings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
 
     to_predict = create_value_matrix(to_prediction_matrix, info_dict, **kwargs)
@@ -283,7 +310,7 @@ def get_depth_series_exponentiated(model, X_initial, info_dict, t, zargs, **kwar
 
     to_prediction_matrix = _prepare_fitting_array(zargs, t)
     to_prediction_matrix["wmo_id"] = "avg"
-    to_prediction_matrix["norhtings_wrt_station"] = 0
+    to_prediction_matrix["northings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
 
     to_predict = create_value_matrix(to_prediction_matrix, info_dict, **kwargs)
@@ -314,7 +341,7 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 
     to_prediction_matrix = _prepare_fitting_array(zargs, targs)
     to_prediction_matrix["wmo_id"] = "avg"
-    to_prediction_matrix["norhtings_wrt_station"] = 0
+    to_prediction_matrix["northings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
 
     to_predict = create_value_matrix(to_prediction_matrix, info_dict, **kwargs)
@@ -353,7 +380,7 @@ def get_days_series(model, X_initial, info_dict, z, targs, **kwargs):
 
     to_prediction_matrix = _prepare_fitting_array(z, targs)
     to_prediction_matrix["wmo_id"] = "avg"
-    to_prediction_matrix["norhtings_wrt_station"] = 0
+    to_prediction_matrix["northings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
 
     to_predict = create_value_matrix(to_prediction_matrix, info_dict, **kwargs)
@@ -382,14 +409,27 @@ def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
         )
         / total_amplitude
     )
+
+    phase = np.atan2(sin_amplitude, cos_amplitude)
+    phase_sem = np.sqrt(
+        (sin_amplitude**2 / total_amplitude**2)
+        * (
+            (sin_amplitude_sem / cos_amplitude) ** 2
+            + (sin_amplitude * cos_amplitude_sem / cos_amplitude**2) ** 2
+        )
+    )
+
     resulting_df = pd.DataFrame(
         {
+            "depth": zargs,
             "cos_amplitude": cos_amplitude,
             "cos_amplitude_sem": cos_amplitude_sem,
             "sin_amplitude_sem": sin_amplitude_sem,
             "sin_amplitude": sin_amplitude,
             "total_amplitude": total_amplitude,
             "total_amplitude_sem": total_amplitude_sem,
+            "phase": phase,
+            "phase_sem": phase_sem,
         }
     )
     return resulting_df

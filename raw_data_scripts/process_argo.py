@@ -53,7 +53,7 @@ for key, station in STATIONS.items():
         float_data["WMOID"].astype(str) + "_" + float_data["CYCLE_NUMBER"].astype(str)
     )
 
-    all_oxygen_df["eastings [m]"], all_oxygen_df["norhtings [m]"] = degrees_to_utm(
+    all_oxygen_df["eastings [m]"], all_oxygen_df["northings [m]"] = degrees_to_utm(
         lat_list=float_data["LATITUDE"],
         lon_list=float_data["LONGITUDE"],
         zone_number=station["utm_zone"],
@@ -71,8 +71,8 @@ for key, station in STATIONS.items():
     all_oxygen_df["eastings_wrt_station [m]"] = (
         all_oxygen_df["eastings [m]"] - station_easting[0]
     )
-    all_oxygen_df["norhtings_wrt_station [m]"] = (
-        all_oxygen_df["norhtings [m]"] - station_northing[0]
+    all_oxygen_df["northings_wrt_station [m]"] = (
+        all_oxygen_df["northings [m]"] - station_northing[0]
     )
 
     all_oxygen_df["zone [No Unit]"] = station["utm_zone"]
@@ -94,7 +94,7 @@ for key, station in STATIONS.items():
         (
             (
                 all_oxygen_df["eastings_wrt_station"] ** 2
-                + all_oxygen_df["norhtings_wrt_station"] ** 2
+                + all_oxygen_df["northings_wrt_station"] ** 2
             )
             ** (1 / 2)
         )

@@ -20,14 +20,13 @@ STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 OUTPUT_FILE_LOC = HERE / "analysis" / "results"
 AVERAGE_OXYGEN_OUTPUT = OUTPUT_FILE_LOC / "average_days_argo.csv"
 CARBON_FLUX_OUTPUT = OUTPUT_FILE_LOC / f"carbon_flux_argo.csv"
+SEAZONALITY_OUTPUT = OUTPUT_FILE_LOC / f"log_seazonality_argo.csv"
 
 STATIONS = {
     "aloha": INPUT_FILE_ARGO_ALOHA,
     "papa": INPUT_FILE_ARGO_PAPA,
     "papso": INPUT_FILE_ARGO_PAPSO,
 }
-
-BIN_LIST = oxy.BIN_LIST
 
 # =========================
 # Physical quantities
@@ -52,11 +51,6 @@ eddy_attenuation = from_constants("eddy_attenuation") * ureg("1/m")
 # Import and make fits of argo, and compute carbon flux
 # =========================
 
-oxygen_data = {
-    station: pint_csv.pint_pandas_from_csv(station_path)
-    for station, station_path in STATIONS.items()
-}
-
 times = {"jan": 0.0, "apr": 365 / 4, "jul": 365 / 2, "oct": 365 * (3 / 4)}
 
 papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
@@ -80,6 +74,8 @@ for key, t in times.items():
     )
     different_times[key] = oxy.assign_units(different_times[key], units_dict)
 
+seazonality = oxy.get_seasonality(papa_oxygen, X, info_dict, zargs)
+
 average_depth = oxy.get_average_series(papa_oxygen, X, info_dict, zargs_small)
 average_depth = oxy.assign_units(average_depth, units_dict)
 
@@ -91,3 +87,4 @@ for key, data in different_times.items():
 
 pint_csv.pint_pandas_to_csv(average_depth, AVERAGE_OXYGEN_OUTPUT, index=False)
 pint_csv.pint_pandas_to_csv(carbon_flux, CARBON_FLUX_OUTPUT, index=False)
+pint_csv.pint_pandas_to_csv(seazonality, SEAZONALITY_OUTPUT, index=False)

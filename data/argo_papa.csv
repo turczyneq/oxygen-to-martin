@@ -1,4 +1,4 @@
-float_id [No Unit],eastings [m],norhtings [m],station_lat [No Unit],station_lon [No Unit],eastings_wrt_station [m],norhtings_wrt_station [m],zone [No Unit],date [No Unit],depth [m],oxygen [µmol/m^3]
+float_id [No Unit],eastings [m],northings [m],station_lat [No Unit],station_lon [No Unit],eastings_wrt_station [m],northings_wrt_station [m],zone [No Unit],date [No Unit],depth [m],oxygen [µmol/m^3]
 5902128_107,745438.7139185228,5564414.378670015,50.1,-144.9,95256.18332366773,12553.267848271877,6,2010-02-07 17:00:28.997038,7.268084400193219,303394.62
 5902128_107,745438.7139185228,5564414.378670015,50.1,-144.9,95256.18332366773,12553.267848271877,6,2010-02-07 17:00:28.997038,11.339005990465376,302943.36
 5902128_107,745438.7139185228,5564414.378670015,50.1,-144.9,95256.18332366773,12553.267848271877,6,2010-02-07 17:00:28.997038,15.807090662715305,302740.97000000003
