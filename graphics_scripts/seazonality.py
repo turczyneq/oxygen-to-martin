@@ -84,7 +84,7 @@ axes[0].legend(loc=(0.1, 0.7))
 axes[1].legend(loc=(0.1, 0.1))
 
 plt.xlim(0, 2000)
-axes[1].set_ylim(-1.1, 0.1)
+axes[1].set_ylim(-1.1, 1.1)
 # plt.yscale("log")
 # plt.gca().invert_yaxis()
 

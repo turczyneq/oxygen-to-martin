@@ -10,3 +10,4 @@ scipy
 
 pandas
 pint_pandas
+geopandas

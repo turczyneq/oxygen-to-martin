@@ -28,7 +28,7 @@ STATIONS = {
     "papa": INPUT_FILE_ARGO_PAPA,
     "papso": INPUT_FILE_ARGO_PAPSO,
 }
-DEPTH_BIN_SIZE_SHALLOW = 30
+DEPTH_BIN_SIZE_SHALLOW = 200
 DEPTH_BIN_SIZE_DEEP = 200
 DEPTH_BIN_TYPE_SWITCH = 900
 MAXIMAL_DEPTH = 2000
@@ -170,7 +170,7 @@ def create_value_matrix(
     df,
     info_dict,
     adjust_seasonality=True,
-    adjust_float_id=True,
+    adjust_float_id=False,
     adjust_horizontal=True,
 ):
 
@@ -392,7 +392,7 @@ def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
 
     try:
         if kwargs["adjust_seasonality"] == False:
-            raise ValueError("tou cannot study seasonality without adjusting for it")
+            raise ValueError("you cannot study seasonality without adjusting for it")
     except:
         pass
 
@@ -413,8 +413,8 @@ def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
 
     cov_cos = cov_matrix.loc[df_cos.columns, df_cos.columns]
     cov_sin = cov_matrix.loc[df_sin.columns, df_sin.columns]
-    cos_var = (df_cos @ cov_cos * df_cos).sum(axis=1)
-    sin_var = (df_sin @ cov_sin * df_sin).sum(axis=1)
+    cos_var = np.diag(df_cos @ cov_cos @ df_cos.T)
+    sin_var = np.diag(df_sin @ cov_sin @ df_sin.T)
 
     df["cos_amplitude_sem"] = np.sqrt(cos_var)
     df["sin_amplitude_sem"] = np.sqrt(sin_var)
@@ -550,7 +550,7 @@ if __name__ == "__main__":
     papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
     papa_df, info_dict = _prepare_data(papa_df_raw)
 
-    adjustments = {"adjust_horizontal": False}
+    adjustments = {"adjust_horizontal": False, "adjust_float_id": False}
     units_dict = {
         "oxygen": papa_df_raw["oxygen"].pint.units,
         "depth": papa_df_raw["depth"].pint.units,
@@ -559,14 +559,14 @@ if __name__ == "__main__":
     papa_oxygen, X = make_fit(papa_df, info_dict, **adjustments)
 
     zargs = np.linspace(0, 2000, 1500)
-    zargs_small = np.linspace(0, 2000, 100)
+    zargs_small = np.linspace(0, 2000, 10)
     targs = np.linspace(0, 365, 365)
 
     depth_100_days = get_depth_series(
         papa_oxygen, X, info_dict, 100, zargs, **adjustments
     )
     time_series = get_days_series(papa_oxygen, X, info_dict, 100, targs, **adjustments)
-    get_seasonality(papa_oxygen, X, info_dict, zargs, **adjustments)
+    get_seasonality(papa_oxygen, X, info_dict, zargs_small, **adjustments)
 
     get_average_series(papa_oxygen, X, info_dict, zargs_small, **adjustments)
 

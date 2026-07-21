@@ -4,6 +4,7 @@ This scirpt processes ARGO data from raw file to a clean file.
 
 from pathlib import Path
 import pandas as pd
+import geopandas as gpd
 import json
 from lat_lon_to_utm import degrees_to_utm
 import pint
@@ -36,9 +37,9 @@ water_density = PHYSICAL_QUANTITIES["density"]["value"] * ureg(
 g = ureg.g0
 
 STATIONS = {
-    "aloha": {"file": INPUT_FILE_ALOHA, "utm_zone": 4, "lat": 22.75, "lon": -158},
-    "papa": {"file": INPUT_FILE_PAPA, "utm_zone": 6, "lat": 50.1, "lon": -144.9},
-    "papso": {"file": INPUT_FILE_PAPSO, "utm_zone": 28, "lat": 50, "lon": -17},
+    "aloha": {"file": INPUT_FILE_ALOHA, "epsg_code": 32604, "lat": 22.75, "lon": -158},
+    "papa": {"file": INPUT_FILE_PAPA, "epsg_code": 32606, "lat": 50.1, "lon": -144.9},
+    "papso": {"file": INPUT_FILE_PAPSO, "epsg_code": 32628, "lat": 50, "lon": -17},
 }
 
 # convert pressure to depth, and save only depth, oxygen, date and location
@@ -47,35 +48,49 @@ for key, station in STATIONS.items():
 
     float_data = pd.read_csv(station["file"])
 
+    mask = float_data["POSITION_QC"] < 4
+    float_data = float_data[mask]
+
     all_oxygen_df = pd.DataFrame()
 
     all_oxygen_df["float_id [No Unit]"] = (
         float_data["WMOID"].astype(str) + "_" + float_data["CYCLE_NUMBER"].astype(str)
     )
 
-    all_oxygen_df["eastings [m]"], all_oxygen_df["northings [m]"] = degrees_to_utm(
-        lat_list=float_data["LATITUDE"],
-        lon_list=float_data["LONGITUDE"],
-        zone_number=station["utm_zone"],
+    all_oxygen_gdf = gpd.GeoDataFrame(
+        float_data,
+        geometry=gpd.points_from_xy(
+            float_data["LONGITUDE"], float_data["LATITUDE"]
+        ),
+        crs="EPSG:4326",
     )
+    coords = all_oxygen_gdf.to_crs(epsg=station["epsg_code"])
+
+    all_oxygen_df["eastings [m]"], all_oxygen_df["northings [m]"] = coords.geometry.x, coords.geometry.y
 
     all_oxygen_df["station_lat [No Unit]"] = station["lat"]
     all_oxygen_df["station_lon [No Unit]"] = station["lon"]
 
-    station_easting, station_northing = degrees_to_utm(
-        lat_list=[station["lat"]],
-        lon_list=[station["lon"]],
-        zone_number=station["utm_zone"],
+    station_loc_df = pd.DataFrame({"lat": [station["lat"]], "lon": [station["lon"]]})
+    station_loc_gdf = gpd.GeoDataFrame(
+        station_loc_df,
+        geometry=gpd.points_from_xy(
+            station_loc_df["lon"], station_loc_df["lat"]
+        ),
+        crs="EPSG:4326",
     )
+    coords_station = station_loc_gdf.to_crs(epsg=station["epsg_code"])
+
+    station_easting, station_northing = coords_station.geometry.x, coords_station.geometry.y
 
     all_oxygen_df["eastings_wrt_station [m]"] = (
-        all_oxygen_df["eastings [m]"] - station_easting[0]
+        all_oxygen_df["eastings [m]"] - station_easting.iloc[0]
     )
     all_oxygen_df["northings_wrt_station [m]"] = (
-        all_oxygen_df["northings [m]"] - station_northing[0]
+        all_oxygen_df["northings [m]"] - station_northing.iloc[0]
     )
 
-    all_oxygen_df["zone [No Unit]"] = station["utm_zone"]
+    all_oxygen_df["zone [No Unit]"] = station["epsg_code"]
     all_oxygen_df["date [No Unit]"] = float_data["DATE"]
 
     all_oxygen_df = pint_csv.to_pint_quantities(all_oxygen_df)
@@ -101,6 +116,7 @@ for key, station in STATIONS.items():
         < (100 * ureg("km"))
     ]
 
+    
     # all_oxygen_df = all_oxygen_df.sort_values(by="depth")
 
     save_path = OUTPUT_FILE_LOCATION / f"argo_{key}.csv"

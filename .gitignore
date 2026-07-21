@@ -212,3 +212,6 @@ data/all_chlorophil_argo_np.csv
 old/
 sandbox/
 graphics/debug_plots/
+raw_data/argo_papa.csv
+raw_data/argo_aloha.csv
+raw_data/argo_papso.csv
