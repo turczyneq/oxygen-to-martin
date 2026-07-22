@@ -110,7 +110,7 @@ for key, station in STATIONS.items():
     # =================================================================
     # get depth TODO
     # =================================================================
-    all_oxygen_df["depth_naive"] = (
+    all_oxygen_df["depth"] = (
         (float_data["PRES_ADJUSTED"].astype("pint[dbar]")) / (g * water_density)
     ).pint.to("m")
 

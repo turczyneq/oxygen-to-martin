@@ -430,12 +430,6 @@ def _transform_to_sin_with_phase(df):
 
 def _get_sin_cos(model, X_initial, info_dict, zargs, **kwargs):
 
-    try:
-        if kwargs["adjust_seasonality"] == False:
-            raise ValueError("you cannot study seasonality without adjusting for it")
-    except:
-        pass
-
     beta = model.params
     cov_matrix = model.cov_params()
 
@@ -463,6 +457,12 @@ def _get_sin_cos(model, X_initial, info_dict, zargs, **kwargs):
 
 
 def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
+
+    try:
+        if kwargs["adjust_seasonality"] == False:
+            raise ValueError("you cannot study seasonality without adjusting for it")
+    except:
+        pass
 
     df = _get_sin_cos(model, X_initial, info_dict, zargs, **kwargs)
 
