@@ -74,7 +74,7 @@ for key, t in times.items():
     )
     different_times[key] = oxy.assign_units(different_times[key], units_dict)
 
-seazonality = oxy.get_seasonality(papa_oxygen, X, info_dict, zargs)
+seazonality = oxy.bootstrap_seasonality(papa_oxygen, X, papa_df, info_dict, zargs)
 
 average_depth = oxy.get_average_series(papa_oxygen, X, info_dict, zargs_small)
 average_depth = oxy.assign_units(average_depth, units_dict)
