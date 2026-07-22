@@ -6,7 +6,6 @@ from pathlib import Path
 import pandas as pd
 import geopandas as gpd
 import json
-from lat_lon_to_utm import degrees_to_utm
 import pint
 import pint_pandas
 import pint_csv
@@ -46,42 +45,53 @@ STATIONS = {
 
 for key, station in STATIONS.items():
 
-    float_data = pd.read_csv(station["file"])
+    try:
+        float_data = pd.read_csv(station["file"])
+    except:
+        raise ValueError(
+            "no raw argo data, import it by running raw_data_scripts/download_argo.py"
+        )
 
+    # =================================================================
+    # skip floats that don't know where they are or didn't measure oxy
+    # =================================================================
     mask = float_data["POSITION_QC"] < 4
     float_data = float_data[mask]
 
+    float_data = float_data[float_data["DOXY_ADJUSTED"].notna()]
+
+    # =================================================================
+    # get float id, northings, eastings and lat, lon, zone and date
+    # =================================================================
     all_oxygen_df = pd.DataFrame()
 
-    all_oxygen_df["float_id [No Unit]"] = (
+    float_data["float_id"] = (
         float_data["WMOID"].astype(str) + "_" + float_data["CYCLE_NUMBER"].astype(str)
     )
+    all_oxygen_df["float_id [No Unit]"] = float_data["float_id"]
 
     all_oxygen_gdf = gpd.GeoDataFrame(
         float_data,
-        geometry=gpd.points_from_xy(
-            float_data["LONGITUDE"], float_data["LATITUDE"]
-        ),
+        geometry=gpd.points_from_xy(float_data["LONGITUDE"], float_data["LATITUDE"]),
         crs="EPSG:4326",
     )
     coords = all_oxygen_gdf.to_crs(epsg=station["epsg_code"])
 
-    all_oxygen_df["eastings [m]"], all_oxygen_df["northings [m]"] = coords.geometry.x, coords.geometry.y
-
-    all_oxygen_df["station_lat [No Unit]"] = station["lat"]
-    all_oxygen_df["station_lon [No Unit]"] = station["lon"]
-
+    all_oxygen_df["eastings [m]"], all_oxygen_df["northings [m]"] = (
+        coords.geometry.x,
+        coords.geometry.y,
+    )
     station_loc_df = pd.DataFrame({"lat": [station["lat"]], "lon": [station["lon"]]})
     station_loc_gdf = gpd.GeoDataFrame(
         station_loc_df,
-        geometry=gpd.points_from_xy(
-            station_loc_df["lon"], station_loc_df["lat"]
-        ),
+        geometry=gpd.points_from_xy(station_loc_df["lon"], station_loc_df["lat"]),
         crs="EPSG:4326",
     )
     coords_station = station_loc_gdf.to_crs(epsg=station["epsg_code"])
-
-    station_easting, station_northing = coords_station.geometry.x, coords_station.geometry.y
+    station_easting, station_northing = (
+        coords_station.geometry.x,
+        coords_station.geometry.y,
+    )
 
     all_oxygen_df["eastings_wrt_station [m]"] = (
         all_oxygen_df["eastings [m]"] - station_easting.iloc[0]
@@ -90,20 +100,26 @@ for key, station in STATIONS.items():
         all_oxygen_df["northings [m]"] - station_northing.iloc[0]
     )
 
+    all_oxygen_df["station_lat [No Unit]"] = station["lat"]
+    all_oxygen_df["station_lon [No Unit]"] = station["lon"]
     all_oxygen_df["zone [No Unit]"] = station["epsg_code"]
     all_oxygen_df["date [No Unit]"] = float_data["DATE"]
 
     all_oxygen_df = pint_csv.to_pint_quantities(all_oxygen_df)
 
-    all_oxygen_df["depth"] = (
+    # =================================================================
+    # get depth TODO
+    # =================================================================
+    all_oxygen_df["depth_naive"] = (
         (float_data["PRES_ADJUSTED"].astype("pint[dbar]")) / (g * water_density)
     ).pint.to("m")
 
+    # =================================================================
+    # take oxy and select circle with 100 km around station
+    # =================================================================
     all_oxygen_df["oxygen"] = (
         float_data["DOXY_ADJUSTED"].astype("pint[mmol/(m^3)]")
     ).pint.to("umol/(m^3)")
-
-    all_oxygen_df = all_oxygen_df[all_oxygen_df["oxygen"].notna()]
 
     all_oxygen_df = all_oxygen_df[
         (
@@ -116,8 +132,8 @@ for key, station in STATIONS.items():
         < (100 * ureg("km"))
     ]
 
-    
-    # all_oxygen_df = all_oxygen_df.sort_values(by="depth")
-
+    # =================================================================
+    # save
+    # =================================================================
     save_path = OUTPUT_FILE_LOCATION / f"argo_{key}.csv"
     pint_csv.pint_pandas_to_csv(all_oxygen_df, save_path, index=False)

@@ -8,6 +8,8 @@ import numpy as np
 
 import statsmodels.api as sm
 
+import tqdm
+
 HERE = Path(__file__).resolve().parent.parent
 
 INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_aloha.csv"
@@ -28,7 +30,7 @@ STATIONS = {
     "papa": INPUT_FILE_ARGO_PAPA,
     "papso": INPUT_FILE_ARGO_PAPSO,
 }
-DEPTH_BIN_SIZE_SHALLOW = 200
+DEPTH_BIN_SIZE_SHALLOW = 30
 DEPTH_BIN_SIZE_DEEP = 200
 DEPTH_BIN_TYPE_SWITCH = 900
 MAXIMAL_DEPTH = 2000
@@ -388,37 +390,7 @@ def get_days_series(model, X_initial, info_dict, z, targs, **kwargs):
     return model.get_prediction(to_predict[X_initial.columns]).summary_frame()
 
 
-def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
-
-    try:
-        if kwargs["adjust_seasonality"] == False:
-            raise ValueError("you cannot study seasonality without adjusting for it")
-    except:
-        pass
-
-    beta = model.params
-    cov_matrix = model.cov_params()
-
-    df = pd.DataFrame()
-    df["depth"] = zargs
-    norm = np.diff(info_dict["bin_list"])[-1]
-    df_depth = _clip_depth_to_bins(zargs, info_dict["bin_list"], norm, df)
-    df_depth["intercept"] = 1.0
-
-    df_cos = df_depth.add_prefix("cos_")
-    df_sin = df_depth.add_prefix("sin_")
-
-    df["cos_amplitude"] = df_cos @ beta[df_cos.columns]
-    df["sin_amplitude"] = df_sin @ beta[df_sin.columns]
-
-    cov_cos = cov_matrix.loc[df_cos.columns, df_cos.columns]
-    cov_sin = cov_matrix.loc[df_sin.columns, df_sin.columns]
-    cos_var = np.diag(df_cos @ cov_cos @ df_cos.T)
-    sin_var = np.diag(df_sin @ cov_sin @ df_sin.T)
-
-    df["cos_amplitude_sem"] = np.sqrt(cos_var)
-    df["sin_amplitude_sem"] = np.sqrt(sin_var)
-
+def _transform_to_sin_with_phase(df):
     df["total_amplitude"] = np.sqrt(df["cos_amplitude"] ** 2 + df["sin_amplitude"] ** 2)
     df["total_amplitude_sem"] = (
         np.sqrt(
@@ -454,6 +426,92 @@ def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
     )
 
     return df
+
+
+def _get_sin_cos(model, X_initial, info_dict, zargs, **kwargs):
+
+    try:
+        if kwargs["adjust_seasonality"] == False:
+            raise ValueError("you cannot study seasonality without adjusting for it")
+    except:
+        pass
+
+    beta = model.params
+    cov_matrix = model.cov_params()
+
+    df = pd.DataFrame()
+    df["depth"] = zargs
+    norm = np.diff(info_dict["bin_list"])[-1]
+    df_depth = _clip_depth_to_bins(zargs, info_dict["bin_list"], norm, df)
+    df_depth["intercept"] = 1.0
+
+    df_cos = df_depth.add_prefix("cos_")
+    df_sin = df_depth.add_prefix("sin_")
+
+    df["cos_amplitude"] = df_cos @ beta[df_cos.columns]
+    df["sin_amplitude"] = df_sin @ beta[df_sin.columns]
+
+    cov_cos = cov_matrix.loc[df_cos.columns, df_cos.columns]
+    cov_sin = cov_matrix.loc[df_sin.columns, df_sin.columns]
+    cos_var = np.diag(df_cos @ cov_cos @ df_cos.T)
+    sin_var = np.diag(df_sin @ cov_sin @ df_sin.T)
+
+    df["cos_amplitude_sem"] = np.sqrt(cos_var)
+    df["sin_amplitude_sem"] = np.sqrt(sin_var)
+
+    return df
+
+
+def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
+
+    df = _get_sin_cos(model, X_initial, info_dict, zargs, **kwargs)
+
+    df = _transform_to_sin_with_phase(df)
+
+    return df
+
+
+def bootstrap_seasonality(df_initial, info_dict, zargs, how_many=10, **kwargs):
+    print("THIS FUNCTION TAKES A LONG TIME TO RUN")
+    print("ARE YOU SURE?")
+    input()
+    try:
+        if kwargs["adjust_seasonality"] == False:
+            raise ValueError("you cannot study seasonality without adjusting for it")
+    except:
+        pass
+
+    all_float_ids = info_dict["all_float_ids"]
+    n_floats = len(all_float_ids)
+    seasonality_list = []
+    float_dict = dict(tuple(df_initial.groupby("wmo_id")))
+
+    print("making bootstrap statistics, this might take a while")
+    for _ in tqdm.tqdm(range(how_many)):
+        sampled_ids = np.random.choice(all_float_ids, size=n_floats, replace=True)
+
+        sampled_df = pd.concat(
+            [float_dict[fid] for fid in sampled_ids], ignore_index=True
+        )
+        sampled_model, sampled_X = make_fit(
+            sampled_df, info_dict, print_summary=False, **kwargs
+        )
+
+        sampled_sin_cos = _get_sin_cos(
+            sampled_model, sampled_X, info_dict, zargs, give_sem=False, **kwargs
+        )[["depth", "cos_amplitude", "sin_amplitude"]]
+        seasonality_list.append(sampled_sin_cos)
+
+    seasonality_df_bootstrap = pd.concat(seasonality_list, axis=0, ignore_index=True)
+
+    grouped = seasonality_df_bootstrap.groupby("depth", sort=False)
+    mean_df = grouped.mean()
+    sem_df = grouped.std().add_suffix("_sem")
+
+    seasonality_df = pd.concat([mean_df, sem_df], axis=1).reset_index()
+    seasonality_df = _transform_to_sin_with_phase(seasonality_df)
+
+    return seasonality_df
 
 
 def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
@@ -550,7 +608,7 @@ if __name__ == "__main__":
     papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
     papa_df, info_dict = _prepare_data(papa_df_raw)
 
-    adjustments = {"adjust_horizontal": False, "adjust_float_id": False}
+    adjustments = {"adjust_horizontal": False}
     units_dict = {
         "oxygen": papa_df_raw["oxygen"].pint.units,
         "depth": papa_df_raw["depth"].pint.units,

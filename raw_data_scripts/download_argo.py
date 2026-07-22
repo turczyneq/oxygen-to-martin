@@ -26,14 +26,14 @@ profiles_papa = argo.select_profiles(
     lon_lim=[-147, -143],
     lat_lim=[48, 52],
     start_date="1995-01-02",
-    type="all",
+    type="bgc",
 )
 
 profiles_aloha = argo.select_profiles(
     lon_lim=[-160, -156],
     lat_lim=[20, 25],
     start_date="1995-01-02",
-    type="all",
+    type="bgc",
 )
 
 profiles_papso = argo.select_profiles(
@@ -43,17 +43,17 @@ profiles_papso = argo.select_profiles(
     type="bgc",
 )
 
-float_data_papa = argo.load_float_data(profiles_papa, ["PRES", "DOXY"])
+float_data_papa = argo.load_float_data(profiles_papa, ["TEMP", "PSAL", "PRES", "DOXY"])
 float_data_papa.to_csv(output_path_papa, index=False)
 
 print("Saved float data from PAPA station")
 
-float_data_aloha = argo.load_float_data(profiles_aloha, ["PRES", "DOXY"])
+float_data_aloha = argo.load_float_data(profiles_aloha, ["TEMP", "PSAL", "PRES", "DOXY"])
 float_data_aloha.to_csv(output_path_aloha, index=False)
 
 print("Saved float data from ALOHA station")
 
-float_data_aloha = argo.load_float_data(profiles_papso, ["PRES", "DOXY"])
+float_data_aloha = argo.load_float_data(profiles_papso, ["TEMP", "PSAL", "PRES", "DOXY"])
 float_data_aloha.to_csv(output_path_papso, index=False)
 
 print("Saved float data from ALOHA station")
