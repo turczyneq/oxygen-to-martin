@@ -65,6 +65,7 @@ papa_oxygen, X = oxy.make_fit(papa_df, info_dict)
 
 zargs = np.linspace(0, 2000, 1500)
 zargs_small = np.linspace(0, 2000, 500)
+zargs_boot = np.logspace(np.log10(2), np.log10(2000), 300)
 targs = np.linspace(0, 365, 365)
 
 different_times = {}
@@ -74,7 +75,7 @@ for key, t in times.items():
     )
     different_times[key] = oxy.assign_units(different_times[key], units_dict)
 
-seazonality = oxy.bootstrap_seasonality(papa_oxygen, X, papa_df, info_dict, zargs)
+seazonality = oxy.bootstrap_seasonality(papa_df_raw, zargs_boot)
 
 average_depth = oxy.get_average_series(papa_oxygen, X, info_dict, zargs_small)
 average_depth = oxy.assign_units(average_depth, units_dict)

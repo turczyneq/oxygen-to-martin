@@ -51,6 +51,7 @@ BIN_LIST = np.array(
 BIN_LIST_HORIZONTAL = np.array(
     [n * DEPTH_BIN_SIZE_DEEP for n in range(MAXIMAL_DEPTH // DEPTH_BIN_SIZE_DEEP)]
 )
+BIN_LIST_LOG = np.logspace(np.log10(10), np.log10(MAXIMAL_DEPTH), 20)
 
 
 # =========================
@@ -83,7 +84,7 @@ def _float_averaging(df):
     return dummies.mean()
 
 
-def _prepare_data(df, create_bins=False):
+def _prepare_data(df, bin_list=BIN_LIST):
     """
     get dates, all float ids and max depth
     """
@@ -107,11 +108,6 @@ def _prepare_data(df, create_bins=False):
         + 1e-5
     )
 
-    if create_bins:
-        bin_list = _create_bin_list(df_fixed)
-    else:
-        bin_list = BIN_LIST
-
     return df_fixed, {
         "bin_list": bin_list,
         "all_float_ids": all_float_ids,
@@ -120,31 +116,6 @@ def _prepare_data(df, create_bins=False):
         "east_norm": east_norm,
         "depth_bins_horizontal": BIN_LIST_HORIZONTAL,
     }
-
-
-def _create_bin_list(
-    df,
-    depth_type_switch=DEPTH_BIN_TYPE_SWITCH,
-    depth_bin_size_shallow=DEPTH_BIN_SIZE_SHALLOW,
-    depth_bin_size_deep=DEPTH_BIN_SIZE_DEEP,
-):
-    """
-    create a depth bins
-    """
-
-    mask = df["depth"].pint.m <= depth_type_switch
-    shallow_depths = df["depth"][mask]
-    deep_depths = df["depth"][~mask]
-
-    shallow_bins = depth_bin_size_shallow * (
-        (shallow_depths / depth_bin_size_shallow).pint.m.round()
-    )
-    deep_bins = depth_bin_size_deep * (
-        (deep_depths / depth_bin_size_deep).pint.m.round()
-    )
-    bin_list = np.array(sorted(shallow_bins.unique())[:-1] + sorted(deep_bins.unique()))
-
-    return bin_list
 
 
 def _clip_depth_to_bins(depth, depth_bins, normalisation, df):
@@ -403,7 +374,7 @@ def _transform_to_sin_with_phase(df):
     # here phase is A sin(tau - delta)
     # ==========================================
 
-    df["phase"] = np.atan2(df["cos_amplitude"], -df["sin_amplitude"])
+    df["phase"] = np.atan2(-df["cos_amplitude"], df["sin_amplitude"])
     df["phase_sem"] = np.minimum(
         np.sqrt(
             (1 / df["total_amplitude"] ** 2)
@@ -472,18 +443,28 @@ def get_seasonality(model, X_initial, info_dict, zargs, **kwargs):
     return df
 
 
-def bootstrap_seasonality(
-    model, X_initial, df_initial, info_dict, zargs, how_many=300, **kwargs
-):
+def bootstrap_seasonality(raw_df, zargs, how_many=300, **kwargs):
     try:
         if kwargs["adjust_seasonality"] == False:
             raise ValueError("you cannot study seasonality without adjusting for it")
     except:
         pass
 
+    # ===========================================
+    # Make fit to list on log r
+    # ===========================================
+
+    df_initial, info_dict = _prepare_data(raw_df, bin_list=BIN_LIST_LOG)
+
+    model, X_initial = make_fit(df_initial, info_dict, print_summary=False, **kwargs)
+
     initial_sin_cos = _get_sin_cos(
         model, X_initial, info_dict, zargs, give_sem=False, **kwargs
     )[["depth", "cos_amplitude", "sin_amplitude"]]
+
+    # ===========================================
+    # Do bootstrap statistics on floats
+    # ===========================================
 
     all_float_ids = info_dict["all_float_ids"]
     n_floats = len(all_float_ids)

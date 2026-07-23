@@ -16,6 +16,8 @@ OUTPUT = HERE / "graphics" / "seazonality.pdf"
 # --- import data ---
 seazonality_df = pint_csv.pint_pandas_from_csv(SEAZONALITY)
 
+
+confidence = 1.95
 # --- prepare style ---
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
@@ -43,7 +45,7 @@ axes[0].plot(
 )
 axes[0].plot(
     seazonality_df["depth"],
-    seazonality_df["total_amplitude"] + seazonality_df["total_amplitude_sem"],
+    seazonality_df["total_amplitude"] + confidence * seazonality_df["total_amplitude_sem"],
     c=TABLEAU[4],
     label=f"uncertainty of amplitude",
     ls="--",
@@ -51,7 +53,7 @@ axes[0].plot(
 )
 axes[0].plot(
     seazonality_df["depth"],
-    seazonality_df["total_amplitude"] - seazonality_df["total_amplitude_sem"],
+    seazonality_df["total_amplitude"] -  confidence * seazonality_df["total_amplitude_sem"],
     c=TABLEAU[4],
     ls="--",
     lw=0.5,
@@ -66,29 +68,30 @@ axes[1].plot(
 
 axes[1].plot(
     seazonality_df["depth"],
-    (seazonality_df["phase"] + seazonality_df["phase_sem"]) / np.pi,
+    (seazonality_df["phase"] + confidence * seazonality_df["phase_sem"]) / np.pi,
     c=TABLEAU[2],
     ls="--",
     lw=0.5,
 )
 axes[1].plot(
     seazonality_df["depth"],
-    (seazonality_df["phase"] - seazonality_df["phase_sem"]) / np.pi,
+    (seazonality_df["phase"] - confidence * seazonality_df["phase_sem"]) / np.pi,
     label=f"uncertainty of phase",
     c=TABLEAU[2],
     ls="--",
     lw=0.5,
 )
 
-axes[0].legend(loc=(0.1, 0.7))
-axes[1].legend(loc=(0.1, 0.1))
+axes[0].legend(loc=(0.1, 0.8))
+axes[1].legend(loc=(0.05, 0.7))
 
-plt.xlim(0, 2000)
-axes[1].set_ylim(-1.1, 1.1)
-# plt.yscale("log")
+plt.xlim(10, 2000)
+axes[0].set_ylim(0, None)
+axes[1].set_ylim(-1.15, 1.15)
+plt.xscale("log")
 # plt.gca().invert_yaxis()
 
-axes[0].text(1000, 0.12, r"time dependent $\log (\textrm{oxy})(t) = A(z) \sin (\tau + \delta)$")
+axes[0].text(17, 0.2, r"time dependent $\log (\textrm{oxy})(t) = A(z) \sin (\tau - \delta)$")
 
 axes[0].set_ylabel(r"total amplitude $A$ [$\log (\textrm{oxy})$]")
 axes[1].set_ylabel(r"phase factor $\delta$ [$\pi$]")
