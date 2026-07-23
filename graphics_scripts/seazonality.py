@@ -17,7 +17,22 @@ OUTPUT = HERE / "graphics" / "seazonality.pdf"
 seazonality_df = pint_csv.pint_pandas_from_csv(SEAZONALITY)
 
 
+def make_continous(phase):
+    return (
+        np.hstack(
+            [
+                [0],
+                np.cumsum(np.mod(np.diff(phase) + np.pi, 2 * np.pi) - np.pi),
+            ]
+        )
+        + phase.iloc[0]
+    )
+
+
 confidence = 1.95
+
+phase_continous_rt = make_continous(seazonality_df["phase"])
+
 # --- prepare style ---
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
@@ -45,7 +60,8 @@ axes[0].plot(
 )
 axes[0].plot(
     seazonality_df["depth"],
-    seazonality_df["total_amplitude"] + confidence * seazonality_df["total_amplitude_sem"],
+    seazonality_df["total_amplitude"]
+    + confidence * seazonality_df["total_amplitude_sem"],
     c=TABLEAU[4],
     label=f"uncertainty of amplitude",
     ls="--",
@@ -53,7 +69,8 @@ axes[0].plot(
 )
 axes[0].plot(
     seazonality_df["depth"],
-    seazonality_df["total_amplitude"] -  confidence * seazonality_df["total_amplitude_sem"],
+    seazonality_df["total_amplitude"]
+    - confidence * seazonality_df["total_amplitude_sem"],
     c=TABLEAU[4],
     ls="--",
     lw=0.5,
@@ -61,21 +78,21 @@ axes[0].plot(
 
 axes[1].plot(
     seazonality_df["depth"],
-    seazonality_df["phase"] / np.pi,
+    phase_continous_rt / np.pi,
     label=f"mean phase",
     c=TABLEAU[2],
 )
 
 axes[1].plot(
     seazonality_df["depth"],
-    (seazonality_df["phase"] + confidence * seazonality_df["phase_sem"]) / np.pi,
+    (phase_continous_rt + confidence * seazonality_df["phase_sem"]) / np.pi,
     c=TABLEAU[2],
     ls="--",
     lw=0.5,
 )
 axes[1].plot(
     seazonality_df["depth"],
-    (seazonality_df["phase"] - confidence * seazonality_df["phase_sem"]) / np.pi,
+    (phase_continous_rt - confidence * seazonality_df["phase_sem"]) / np.pi,
     label=f"uncertainty of phase",
     c=TABLEAU[2],
     ls="--",
@@ -87,11 +104,13 @@ axes[1].legend(loc=(0.05, 0.7))
 
 plt.xlim(10, 2000)
 axes[0].set_ylim(0, None)
-axes[1].set_ylim(-1.15, 1.15)
+axes[1].set_ylim(-0.05, 1.4)
 plt.xscale("log")
 # plt.gca().invert_yaxis()
 
-axes[0].text(17, 0.2, r"time dependent $\log (\textrm{oxy})(t) = A(z) \sin (\tau - \delta)$")
+axes[0].text(
+    17, 0.2, r"time dependent $\log (\textrm{oxy})(t) = A(z) \sin (\tau - \delta)$"
+)
 
 axes[0].set_ylabel(r"total amplitude $A$ [$\log (\textrm{oxy})$]")
 axes[1].set_ylabel(r"phase factor $\delta$ [$\pi$]")
