@@ -374,7 +374,12 @@ def _transform_to_sin_with_phase(df):
     # here phase is A sin(tau - delta)
     # ==========================================
 
-    df["phase"] = np.atan2(-df["cos_amplitude"], df["sin_amplitude"])
+    df["phase"] = np.arctan2(-df["cos_amplitude"], df["sin_amplitude"])
+
+    # TODO - this error computation is wrong
+    # TODO - should be sqrt(sigma_y^2 x^2 + sigma_x^2 y^2) / (x^2 + y^2)
+    # TODO - expression below is not rotationally invariant
+
     df["phase_sem"] = np.minimum(
         np.sqrt(
             (1 / df["total_amplitude"] ** 2)

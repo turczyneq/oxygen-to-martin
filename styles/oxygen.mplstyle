@@ -10,11 +10,11 @@ savefig.pad_inches: 0.009
 ###############################################
 font.family : serif
 text.usetex : True
-axes.labelsize : 12
-xtick.labelsize : 12
-ytick.labelsize : 12
-legend.fontsize: 12
-font.size: 12
+axes.labelsize : 9
+xtick.labelsize : 9
+ytick.labelsize : 9
+legend.fontsize: 9
+font.size: 9
 
 ###############################################
 #  LINE STYLE DEFAULTS
