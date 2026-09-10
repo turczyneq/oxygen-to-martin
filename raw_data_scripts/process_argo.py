@@ -121,6 +121,17 @@ for key, station in STATIONS.items():
         float_data["DOXY_ADJUSTED"].astype("pint[mmol/(m^3)]")
     ).pint.to("umol/(m^3)")
 
+    all_oxygen_df_500 = all_oxygen_df[
+        (
+            (
+                all_oxygen_df["eastings_wrt_station"] ** 2
+                + all_oxygen_df["northings_wrt_station"] ** 2
+            )
+            ** (1 / 2)
+        )
+        < (500 * ureg("km"))
+    ]
+
     all_oxygen_df = all_oxygen_df[
         (
             (
@@ -136,4 +147,7 @@ for key, station in STATIONS.items():
     # save
     # =================================================================
     save_path = OUTPUT_FILE_LOCATION / f"argo_{key}.csv"
+    save_path_500 = OUTPUT_FILE_LOCATION / f"argo_{key}_500.csv"
+
     pint_csv.pint_pandas_to_csv(all_oxygen_df, save_path, index=False)
+    pint_csv.pint_pandas_to_csv(all_oxygen_df_500, save_path_500, index=False)

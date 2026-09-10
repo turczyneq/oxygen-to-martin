@@ -16,7 +16,7 @@ OUTPUT = HERE / "graphics" / "seazonality.pdf"
 # --- import data ---
 seazonality_df = pint_csv.pint_pandas_from_csv(SEAZONALITY)
 
-CHARACTERISTIC_LENGTH = 60  # meters
+CHARACTERISTIC_LENGTH = 80  # meters
 SURFACE_AMPLITUDE = 0.1  # meters
 SURFACE_PHASE = (10 / 365) # cycles
 
@@ -118,9 +118,9 @@ axes[1].plot(
     c="#222",
 )
 
-plt.xlim(10, 400)
+plt.xlim(10, 200)
 axes[0].set_ylim(0, 0.1)
-axes[1].set_ylim(-0.025, 1.1)
+axes[1].set_ylim(-0.025, 0.4)
 plt.xscale("log")
 
 axes[0].set_ylabel(r"relative amplitude")
