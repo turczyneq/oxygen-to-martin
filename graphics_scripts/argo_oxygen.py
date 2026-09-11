@@ -44,7 +44,7 @@ n = 0
 for key, df in TIME_RESULTS.items():
     plt.plot(
         df["depth"].pint.m,
-        df["oxygen"].pint.m,
+        df["oxygen"].pint.to("mmol/m^3").pint.m,
         c=TABLEAU[1 + n],
         lw=1,
         label=f"oxygen during {key}",
@@ -53,7 +53,7 @@ for key, df in TIME_RESULTS.items():
 
 plt.plot(
     AVERAGE_OXYGEN["depth"].pint.m,
-    AVERAGE_OXYGEN["oxygen"].pint.m,
+    AVERAGE_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m,
     c='k',
     label=f"average over time",
     lw=3,
@@ -62,7 +62,7 @@ plt.plot(
 
 plt.plot(
     AVERAGE_OXYGEN["depth"].pint.m,
-    AVERAGE_OXYGEN["oxygen"].pint.m - AVERAGE_OXYGEN["oxygen_se"].pint.m,
+    AVERAGE_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m - AVERAGE_OXYGEN["oxygen_se"].pint.to("mmol/m^3").pint.m,
     c="k",
     label=f"uncertainty of average",
     lw=0.5,
@@ -72,7 +72,7 @@ plt.plot(
 
 plt.plot(
     AVERAGE_OXYGEN["depth"].pint.m,
-    AVERAGE_OXYGEN["oxygen"].pint.m + AVERAGE_OXYGEN["oxygen_se"].pint.m,
+    AVERAGE_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m + AVERAGE_OXYGEN["oxygen_se"].pint.to("mmol/m^3").pint.m,
     c="k",
     lw=0.5,
     ls="--",
@@ -81,7 +81,7 @@ plt.plot(
 
 plt.scatter(
     ARGO_OXYGEN["depth"].pint.m,
-    ARGO_OXYGEN["oxygen"].pint.m,
+    ARGO_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m,
     alpha=1.0,
     s=1,
     edgecolors="none",
@@ -94,7 +94,7 @@ plt.scatter(
 plt.legend(loc=(0.7, 0.4))
 
 plt.xlim(0, 2000)
-plt.ylim(0, 340000)
+plt.ylim(0, 340)
 # plt.yscale("log")
 # plt.gca().invert_yaxis()
 

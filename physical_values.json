@@ -34,7 +34,7 @@
         "units": "umol_phot / (m^2 s) / mW / cm^2"
     },
     "eddy_surface": {
-        "value": 1e-3,
+        "value": 6e-4,
         "units": "m^2/s",
         "reference": "TODO"
     },

@@ -68,24 +68,24 @@ zargs_small = np.linspace(0, 2000, 500)
 zargs_boot = np.logspace(np.log10(10), np.log10(2000), 300)
 targs = np.linspace(0, 365, 365)
 
-different_times = {}
-for key, t in times.items():
-    different_times[key] = oxy.get_depth_series_exponentiated(
-        papa_oxygen, X, info_dict, t, zargs
-    )
-    different_times[key] = oxy.assign_units(different_times[key], units_dict)
+# different_times = {}
+# for key, t in times.items():
+#     different_times[key] = oxy.get_depth_series_exponentiated(
+#         papa_oxygen, X, info_dict, t, zargs
+#     )
+#     different_times[key] = oxy.assign_units(different_times[key], units_dict)
 
-seazonality = oxy.bootstrap_seasonality(papa_df_raw, zargs_boot)
+# seazonality = oxy.bootstrap_seasonality(papa_df_raw, zargs_boot)
 
 average_depth = oxy.get_average_series(papa_oxygen, X, info_dict, zargs_small)
 average_depth = oxy.assign_units(average_depth, units_dict)
 
 carbon_flux = oxy.compute_flux(papa_oxygen, X, info_dict, units_dict)
 
-for key, data in different_times.items():
-    to_save = OUTPUT_FILE_LOC / f"{key}_argo.csv"
-    pint_csv.pint_pandas_to_csv(data, to_save, index=False)
+# for key, data in different_times.items():
+#     to_save = OUTPUT_FILE_LOC / f"{key}_argo.csv"
+#     pint_csv.pint_pandas_to_csv(data, to_save, index=False)
 
 pint_csv.pint_pandas_to_csv(average_depth, AVERAGE_OXYGEN_OUTPUT, index=False)
 pint_csv.pint_pandas_to_csv(carbon_flux, CARBON_FLUX_OUTPUT, index=False)
-pint_csv.pint_pandas_to_csv(seazonality, SEAZONALITY_OUTPUT, index=False)
+# pint_csv.pint_pandas_to_csv(seazonality, SEAZONALITY_OUTPUT, index=False)

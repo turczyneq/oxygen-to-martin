@@ -10,10 +10,12 @@ import matplotlib.colors as mcolors
 # --- generate paths ---
 HERE = Path(__file__).resolve().parent.parent
 
-INPUT_FILE_SEDIMENT_PAPA = HERE / "data" / "poc_flux_estapa_2020.csv"
-INPUT_FILE_SEDIMENT_LONG = HERE / "raw_data" / "poc_flux_long.csv"
-INPUT_FILE_SEDIMENT_WONG = HERE / "data" / "poc_flux_wong_1999.csv"
-INPUT_FILE_THORIUM_EXPORTS = HERE / "data" / "poc_flux_thorium.csv"
+INPUT_FILE_THORIUM_EXPORTS = HERE / "data" / "poc_flux_buesseler_2020.csv"
+INPUT_FILE_SEDIMENT_EXPORTS = HERE / "data" / "poc_flux_estapa_2020.csv"
+INPUT_FILE_MOUW = HERE / "raw_data" / "poc_flux_mouw_2016_papa.csv"
+INPUT_FILE_TIAN = HERE / "data" / "poc_flux_tian_2024.csv"
+INPUT_FILE_FLOAT_WONG = HERE / "data" / "poc_flux_wong_1999_float.csv"
+INPUT_FILE_MOORE_WONG = HERE / "data" / "poc_flux_wong_1999_moored.csv"
 
 CARBON_FLUX_PATH = HERE / "analysis" / "results" / "carbon_flux_argo.csv"
 
@@ -34,39 +36,19 @@ def from_constants(name):
 MOLECULAR_WEIGHT = 12 * ureg("g/mol")
 
 # --- import data ---
-thorium = pint_csv.pint_pandas_from_csv(INPUT_FILE_THORIUM_EXPORTS)
+oxygen_estimated = pint_csv.pint_pandas_from_csv(CARBON_FLUX_PATH)
 
-carbon_flux = pint_csv.pint_pandas_from_csv(CARBON_FLUX_PATH)
+thorium_exports = pint_csv.pint_pandas_from_csv(INPUT_FILE_THORIUM_EXPORTS)
+sediment_exports = pint_csv.pint_pandas_from_csv(INPUT_FILE_SEDIMENT_EXPORTS)
+sediment_wong = pint_csv.pint_pandas_from_csv(INPUT_FILE_FLOAT_WONG)
+sediment_moore_wong = pint_csv.pint_pandas_from_csv(INPUT_FILE_MOORE_WONG)
+mouw = pint_csv.pint_pandas_from_csv(INPUT_FILE_MOUW)
+tian = pint_csv.pint_pandas_from_csv(INPUT_FILE_TIAN)
 
-sediment_wong = pint_csv.pint_pandas_from_csv(INPUT_FILE_SEDIMENT_WONG)
-
-sediment_estapa = pint_csv.pint_pandas_from_csv(INPUT_FILE_SEDIMENT_PAPA)
-lat, lon = float(sediment_estapa["Latitude"].iloc[0]), float(
-    sediment_estapa["Longitude"].iloc[0]
-)
-
-HOW_FAR = 4
-df_long = pd.read_csv(INPUT_FILE_SEDIMENT_LONG)
-df_long = df_long.rename(
-    columns={
-        "Depth water [m] (Sediment trap deployment depth)": "depth",
-        "POC flux [mg/m**2/day]": "carbon_flux",
-    }
-)
-
-df_long["depth"] = df_long["depth"].astype("pint[m]")
-df_long["carbon_flux"] = (
-    df_long["carbon_flux"].astype("pint[mg/m^2/day]") / MOLECULAR_WEIGHT
-).pint.to("mmol/m^2/s")
-
-df_long = df_long[df_long["carbon_flux"].notna()]
-
-papa_sediment = df_long[
-    (df_long["Latitude"] < lat + HOW_FAR)
-    & (lat - HOW_FAR < df_long["Latitude"])
-    & (lon - HOW_FAR < df_long["Longitude"])
-    & (df_long["Longitude"] < lon + HOW_FAR)
-]
+for df in [mouw, tian, sediment_moore_wong, sediment_wong]:
+    df["carbon_flux"] = (
+        df["carbon_flux"].astype("pint[mg/m^2/day]") / MOLECULAR_WEIGHT
+    ).pint.to("mmol/m^2/s")
 
 # --- prepare style ---
 FIGURE_WIDTH = 6
@@ -86,8 +68,8 @@ fig = plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
 
 plt.errorbar(
     carbon_flux["depth"].pint.to("m").pint.m,
-    carbon_flux["carbon_flux"].pint.to("µmol/m^2/s").pint.m,
-    yerr=carbon_flux["carbon_flux_se"].pint.to("µmol/m^2/s").pint.m,
+    carbon_flux["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+    yerr=carbon_flux["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
     ls="--",
     lw=1,
     c=TABLEAU[3],
@@ -99,7 +81,7 @@ plt.errorbar(
 )
 # plt.scatter(
 #     carbon_flux["depth"].pint.to("m").pint.m,
-#     carbon_flux["carbon_flux"].pint.to("µmol/m^2/s").pint.m,
+#     carbon_flux["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
 #     c=TABLEAU[2],
 #     zorder=4,
 #     # s=4,
@@ -107,8 +89,8 @@ plt.errorbar(
 
 plt.errorbar(
     sediment_estapa["depth"].pint.to("m").pint.m,
-    sediment_estapa["carbon_flux"].pint.to("µmol/m^2/s").pint.m,
-    yerr=sediment_estapa["carbon_flux_se"].pint.to("µmol/m^2/s").pint.m,
+    sediment_estapa["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+    yerr=sediment_estapa["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
     ls="",
     c=TABLEAU[1],
     capsize=5,
@@ -120,8 +102,8 @@ plt.errorbar(
 
 plt.errorbar(
     sediment_wong["depth"].pint.to("m").pint.m,
-    sediment_wong["carbon_flux"].pint.to("µmol/m^2/s").pint.m,
-    yerr=sediment_wong["carbon_flux_se"].pint.to("µmol/m^2/s").pint.m,
+    sediment_wong["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+    yerr=sediment_wong["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
     ls="",
     c=TABLEAU[2],
     capsize=2,
@@ -136,7 +118,7 @@ plt.errorbar(
 
 plt.scatter(
     papa_sediment["depth"].pint.to("m").pint.m,
-    papa_sediment["carbon_flux"].pint.to("µmol/m^2/s").pint.m,
+    papa_sediment["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
     c=TABLEAU[0],
     edgecolors="none",
     s=10,
@@ -147,7 +129,7 @@ plt.scatter(
 
 plt.scatter(
     thorium["depth"].pint.to("m").pint.m,
-    thorium["carbon_flux"].pint.to("µmol/m^2/s").pint.m,
+    thorium["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
     c=TABLEAU[4],
     edgecolors="k",
     s=20,
@@ -155,9 +137,9 @@ plt.scatter(
     zorder=0,
 )
 
-plt.ylabel(r"poc flux [$\mu$mol/$\textrm{m}^2$ s]")
+plt.ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
 plt.xlim(0, 1100)
-plt.ylim(0, 0.2)
+plt.ylim(0, 10)
 plt.legend(loc="upper right")
 
 plt.xlabel("depth")
