@@ -3,7 +3,7 @@ from pathlib import Path
 import matplotlib.colors as mcolors
 import pandas as pd
 import numpy as np
-import pint_csv
+import _pint_csv as _pint_csv
 
 # --- generate paths ---
 HERE = Path(__file__).resolve().parent.parent
@@ -14,7 +14,7 @@ SEAZONALITY = INPUT_FILE_RESULTS / "log_seazonality_argo.csv"
 OUTPUT = HERE / "graphics" / "seazonality.pdf"
 
 # --- import data ---
-seazonality_df = pint_csv.pint_pandas_from_csv(SEAZONALITY)
+seazonality_df = _pint_csv.pint_pandas_from_csv(SEAZONALITY)
 
 CHARACTERISTIC_LENGTH = 80  # meters
 SURFACE_AMPLITUDE = 0.1  # meters

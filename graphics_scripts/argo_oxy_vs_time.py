@@ -2,7 +2,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 import matplotlib.colors as mcolors
 import pandas as pd
-import pint_csv
+import _pint_csv as _pint_csv
 
 # --- generate paths ---
 times = {"jan": 0.0, "apr": 365 / 4, "jul": 365 / 2, "oct": 365 * (3 / 4)}
@@ -20,11 +20,11 @@ AVERAGE_OXYGEN_OUTPUT = INPUT_FILE_RESULTS / "average_days_argo.csv"
 TO_SAVE = HERE / "graphics" / "argo_oxygen_time.pdf"
 
 # --- import data ---
-ARGO_OXYGEN = pint_csv.pint_pandas_from_csv(INPUT_FILE_ARGO_ALOHA)
+ARGO_OXYGEN = _pint_csv.pint_pandas_from_csv(INPUT_FILE_ARGO_ALOHA)
 TIME_RESULTS = {
-    key: pint_csv.pint_pandas_from_csv(path) for key, path in TIME_RESULTS_PATH.items()
+    key: _pint_csv.pint_pandas_from_csv(path) for key, path in TIME_RESULTS_PATH.items()
 }
-AVERAGE_OXYGEN = pint_csv.pint_pandas_from_csv(AVERAGE_OXYGEN_OUTPUT)
+AVERAGE_OXYGEN = _pint_csv.pint_pandas_from_csv(AVERAGE_OXYGEN_OUTPUT)
 
 # --- prepare style ---
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"

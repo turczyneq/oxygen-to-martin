@@ -1,4 +1,4 @@
-import pint_csv
+import _pint_csv as _pint_csv
 from pathlib import Path
 import json
 import pint
@@ -33,11 +33,11 @@ def from_constants(name):
 MOLECULAR_WEIGHT = 12 * ureg("g/mol")
 
 # --- import data ---
-carbon_flux = pint_csv.pint_pandas_from_csv(CARBON_FLUX_PATH)
+carbon_flux = _pint_csv.pint_pandas_from_csv(CARBON_FLUX_PATH)
 
-sediment_wong = pint_csv.pint_pandas_from_csv(INPUT_FILE_SEDIMENT_WONG)
+sediment_wong = _pint_csv.pint_pandas_from_csv(INPUT_FILE_SEDIMENT_WONG)
 
-sediment_estapa = pint_csv.pint_pandas_from_csv(INPUT_FILE_SEDIMENT_PAPA)
+sediment_estapa = _pint_csv.pint_pandas_from_csv(INPUT_FILE_SEDIMENT_PAPA)
 lat, lon = float(sediment_estapa["Latitude"].iloc[0]), float(
     sediment_estapa["Longitude"].iloc[0]
 )

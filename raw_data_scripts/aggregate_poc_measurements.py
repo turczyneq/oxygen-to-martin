@@ -65,33 +65,35 @@ for df in [mouw, tian, sediment_moore_wong, sediment_wong]:
 thorium_exports["date"] = "2018"
 thorium_exports["type"] = "th234"
 thorium_exports["reference"] = "Buesseler et al. 2020"
-thorium_exports["source"] = "Buesseler et al. 2020"
+thorium_exports["measurement_author"] = "Buesseler et al. 2020"
 
 sediment_exports["date"] = "2018"
 sediment_exports["type"] = "sediment"
 sediment_exports["reference"] = "Estapa et al. 2021"
-sediment_exports["source"] = "Estapa et al. 2021"
+sediment_exports["measurement_author"] = "Estapa et al. 2021"
 
 sediment_wong["type"] = "sediment"
 sediment_wong["date"] = "1997"
 sediment_wong["reference"] = "Wong et al. 2002"
-sediment_wong["source"] = "Wong et al. 2002"
+sediment_wong["measurement_author"] = "Wong et al. 2002"
 
 sediment_moore_wong["type"] = "sediment"
 sediment_moore_wong["reference"] = "Wong et al. 1999"
-sediment_moore_wong["source"] = "Wong et al. 1999"
+sediment_moore_wong["measurement_author"] = "Wong et al. 1999"
 
-mouw["source"] = "Mouw et al. 2016"
+mouw["reference"] ="Mouw et al. 2016"
+mouw = mouw.rename(colums={"source": "measurement_author"})
 
-tian["source"] = "Tian et al. 2024"
+tian["reference"] = "Tian et al. 2024"
+tian = tian.rename(colums={"source": "measurement_author"})
 
 mackinson_th["type"] = "th234"
 mackinson_th["reference"] = "Mackinson et al. 2015"
-mackinson_th["source"] = "Mackinson et al. 2015"
+mackinson_th["measurement_author"] = "Mackinson et al. 2015"
 
 mackinson_sed["type"] = "sediment"
 mackinson_sed["reference"] = "Mackinson et al. 2015"
-mackinson_sed["source"] = "Mackinson et al. 2015"
+mackinson_sed["measurement_author"] = "Mackinson et al. 2015"
 
 all_flux_df = pd.concat(
     [
