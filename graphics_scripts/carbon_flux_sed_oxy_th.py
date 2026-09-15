@@ -41,18 +41,50 @@ poc_flux_measurements["date_str"] = poc_flux_measurements["date"]
 poc_flux_measurements["date"] = pd.to_datetime(
     poc_flux_measurements["date"], format="ISO8601"
 )
-poc_flux_measurements["month"] = poc_flux_measurements["date"].dt.month
-# poc_flux_measurements = poc_flux_measurements[
-#     ~poc_flux_measurements["measurement_author"].str.contains("Timothy et al. 2013, pers. comm.")
-# ]
-# poc_flux_measurements = poc_flux_measurements[
-#     poc_flux_measurements["date_str"].str.len() > 4
-# ]
+poc_flux_measurements["year"] = poc_flux_measurements["date"].dt.year
 
-# poc_flux_measurements = poc_flux_measurements[poc_flux_measurements.depth > ureg('350 m')]
+depth_bins = np.linspace(0, 1200, 10)
+year_bins = [1980, 2000, 2010, 2020]
+carbon_flux_unit = "mmol/d/m^2"
+depth_unit = "m"
 
-# poc_flux_measurements = poc_flux_measurements[poc_flux_measurements.depth < ureg('450 m')]
+(
+    poc_flux_measurements["depth_no_units"],
+    poc_flux_measurements["carbon_flux_no_units"],
+) = (
+    poc_flux_measurements["depth"].pint.to(depth_unit).pint.m,
+    poc_flux_measurements["carbon_flux"].pint.to(carbon_flux_unit).pint.m,
+)
 
+poc_flux_measurements["year_bins"] = pd.cut(poc_flux_measurements["year"], year_bins)
+poc_flux_measurements["depth_bins"] = pd.cut(
+    poc_flux_measurements["depth"].pint.m, depth_bins
+)
+mean_df = (
+    poc_flux_measurements[["depth", "carbon_flux", "year_bins", "depth_bins"]]
+    .groupby(["depth_bins", "year_bins"], observed=False)
+    .mean()
+    .reset_index()
+)
+std_df = (
+    poc_flux_measurements[
+        ["depth_no_units", "carbon_flux_no_units", "year_bins", "depth_bins"]
+    ]
+    .groupby(["depth_bins", "year_bins"], observed=False)
+    .std()
+    .reset_index()
+)
+std_df["depth"] = std_df["depth_no_units"].astype(f"pint[{depth_unit}]")
+std_df["carbon_flux"] = std_df["carbon_flux_no_units"].astype(
+    f"pint[{carbon_flux_unit}]"
+)
+
+year_split = {
+    str(key): value for key, value in mean_df.groupby("year_bins", observed=True)
+}
+year_split_std = {
+    str(key): value for key, value in std_df.groupby("year_bins", observed=True)
+}
 
 # --- prepare style ---
 FIGURE_WIDTH = 6
@@ -76,13 +108,93 @@ plt.errorbar(
     yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
     ls="--",
     lw=1,
-    c=TABLEAU[3],
+    c="k",
     zorder=1,
     capsize=5,
     marker="o",
     markeredgecolor="k",
     label="oxygen method predictions",
 )
+
+n = 0
+for year_bin, poc in year_split.items():
+    label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
+    plt.errorbar(
+        poc["depth"].pint.to("m").pint.m + 5 * n,
+        poc["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+        xerr=year_split_std[year_bin]["depth"].pint.to("m").pint.m,
+        yerr=year_split_std[year_bin]["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+        c=TABLEAU[n],
+        label="years " + label,
+        zorder=0,
+        ls="",
+        # lw=1,
+        capsize=5,
+        marker="o",
+        markeredgecolor="k",
+    )
+    n += 1
+
+plt.ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
+plt.xlim(0, 1100)
+plt.ylim(0, 4.3)
+# plt.yscale("log")
+plt.legend(loc="upper right", labelspacing = 0.4)
+plt.xlabel("depth [m]")
+
+to_save = OUTPUT_FILE_LOC / f"carbon_flux.pdf"
+plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
+
+plt.close()
+
+fig = plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+
+plt.errorbar(
+    oxygen_estimated["depth"].pint.to("m").pint.m,
+    oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+    yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
+    ls="--",
+    lw=1,
+    c="k",
+    zorder=1,
+    capsize=5,
+    marker="o",
+    markeredgecolor="k",
+    label="oxygen method predictions",
+)
+
+n = 0
+for year_bin, poc in year_split.items():
+    label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
+    plt.errorbar(
+        poc["depth"].pint.to("m").pint.m + 5 * n,
+        poc["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+        xerr=year_split_std[year_bin]["depth"].pint.to("m").pint.m,
+        yerr=year_split_std[year_bin]["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+        c=TABLEAU[n],
+        label="years " + label,
+        zorder=0,
+        ls="",
+        # lw=1,
+        capsize=5,
+        marker="o",
+        markeredgecolor="k",
+    )
+    n += 1
+
+plt.ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
+plt.xlim(0, 1100)
+plt.ylim(0, 10)
+# plt.yscale("log")
+plt.legend(loc="upper right", labelspacing = 0.4)
+plt.xlabel("depth [m]")
+
+to_save = OUTPUT_FILE_LOC / f"carbon_flux_big_yrange.pdf"
+plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
+
+# plt.show()
+
+
 # plt.scatter(
 #     carbon_flux["depth"].pint.to("m").pint.m,
 #     carbon_flux["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
@@ -150,21 +262,6 @@ plt.errorbar(
 #     zorder=0,
 # )
 
-plt.scatter(
-    poc_flux_measurements["depth"]
-    .pint.to("m")
-    .pint.m+10,
-    poc_flux_measurements["carbon_flux"]
-    .pint.to("mmol/m^2/day")
-    .pint.m,
-    c=TABLEAU[1],
-    edgecolors="none",
-    s=10,
-    alpha=0.5,
-    label="january",
-    zorder=0,
-)
-
 # plt.scatter(
 #     thorium["depth"].pint.to("m").pint.m,
 #     thorium["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
@@ -174,17 +271,3 @@ plt.scatter(
 #     label="thorium method, Buesseler et. al. (2020)",
 #     zorder=0,
 # )
-
-plt.ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
-plt.xlim(0, 1100)
-plt.ylim(1e-1, 20)
-plt.yscale("log")
-plt.legend(loc="upper right")
-
-plt.xlabel("depth")
-
-
-to_save = OUTPUT_FILE_LOC / f"carbon_flux_oxy_sed_th.pdf"
-plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
-
-# plt.show()
