@@ -32,6 +32,12 @@ def from_constants(name):
 
 MOLECULAR_WEIGHT = 12 * ureg("g/mol")
 
+def mol_to_g(mol_flux):
+    return mol_flux * 12
+
+def g_to_mol(g_flux):
+    return g_flux / 12
+
 # --- import data ---
 oxygen_estimated = _pint_csv.pint_pandas_from_csv(CARBON_FLUX_PATH)
 
@@ -42,6 +48,11 @@ poc_flux_measurements["date"] = pd.to_datetime(
     poc_flux_measurements["date"], format="ISO8601"
 )
 poc_flux_measurements["year"] = poc_flux_measurements["date"].dt.year
+poc_flux_measurements["measurement_author"] = (
+    poc_flux_measurements["measurement_author"]
+    .str.replace(r"\s*\(?\d{4}\)?", "", regex=True)
+    .str.strip()
+)
 
 depth_bins = np.linspace(0, 1200, 10)
 year_bins = [1980, 2000, 2010, 2020]
@@ -55,54 +66,106 @@ depth_unit = "m"
     poc_flux_measurements["depth"].pint.to(depth_unit).pint.m,
     poc_flux_measurements["carbon_flux"].pint.to(carbon_flux_unit).pint.m,
 )
+poc_flux_measurements["log_carbon_flux"] = np.log(
+    poc_flux_measurements["carbon_flux_no_units"]
+)
 
 poc_flux_measurements["year_bins"] = pd.cut(poc_flux_measurements["year"], year_bins)
 poc_flux_measurements["depth_bins"] = pd.cut(
     poc_flux_measurements["depth"].pint.m, depth_bins
 )
 mean_df = (
-    poc_flux_measurements[["depth", "carbon_flux", "year_bins", "depth_bins"]]
-    .groupby(["depth_bins", "year_bins"], observed=False)
+    poc_flux_measurements[
+        [
+            "depth",
+            "carbon_flux",
+            "log_carbon_flux",
+            "year_bins",
+            "depth_bins",
+            "measurement_author",
+        ]
+    ]
+    .groupby(["depth_bins", "year_bins", "measurement_author"], observed=False)
     .mean()
     .reset_index()
 )
 std_df = (
     poc_flux_measurements[
-        ["depth_no_units", "carbon_flux_no_units", "year_bins", "depth_bins"]
+        [
+            "depth_no_units",
+            "carbon_flux_no_units",
+            "log_carbon_flux",
+            "year_bins",
+            "depth_bins",
+            "measurement_author",
+        ]
     ]
-    .groupby(["depth_bins", "year_bins"], observed=False)
-    .std()
+    .groupby(
+        ["depth_bins", "year_bins", "measurement_author"],
+        observed=False,
+    )
+    .sem()
     .reset_index()
 )
+mean_df["carbon_flux_from_log"] = np.exp(mean_df["log_carbon_flux"]).astype(
+    f"pint[{carbon_flux_unit}]"
+)
+
 std_df["depth"] = std_df["depth_no_units"].astype(f"pint[{depth_unit}]")
 std_df["carbon_flux"] = std_df["carbon_flux_no_units"].astype(
     f"pint[{carbon_flux_unit}]"
 )
+std_df["carbon_flux_from_log_up"] = np.exp(
+    mean_df["log_carbon_flux"] + std_df["log_carbon_flux"]
+).astype(f"pint[{carbon_flux_unit}]")
+std_df["carbon_flux_from_log_low"] = np.exp(
+    mean_df["log_carbon_flux"] - std_df["log_carbon_flux"]
+).astype(f"pint[{carbon_flux_unit}]")
 
 year_split = {
-    str(key): value for key, value in mean_df.groupby("year_bins", observed=True)
+    str(key): {
+        str(author): meas
+        for author, meas in value.groupby("measurement_author", observed=True)
+    }
+    for key, value in mean_df.groupby("year_bins", observed=True)
 }
 year_split_std = {
-    str(key): value for key, value in std_df.groupby("year_bins", observed=True)
+    str(key): {
+        str(author): meas
+        for author, meas in value.groupby("measurement_author", observed=True)
+    }
+    for key, value in std_df.groupby("year_bins", observed=True)
 }
 
 # --- prepare style ---
-FIGURE_WIDTH = 6
-FIGURE_HEIGHT = 10
+FIGURE_WIDTH = 12
+FIGURE_HEIGHT = 6
+
+SYMBOLS = ["s", "D", "v", "P", "^", "<", ">", "*"]
+AUTHOR_SYMBOL = {
+    author: symbol
+    for symbol, author in zip(
+        SYMBOLS, poc_flux_measurements["measurement_author"].drop_duplicates()
+    )
+}
 
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
 TABLEAU = list(mcolors.TABLEAU_COLORS)
 
-FIGURE_WIDTH = 10
-FIGURE_HEIGHT = 6
-
 plt.style.use(STYLE_FILE)
 
 # --- make plot ---
-fig = plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
+fig, axes = plt.subplots(
+    figsize=(FIGURE_WIDTH, FIGURE_HEIGHT),
+    nrows=2,
+    sharex=True,
+    gridspec_kw={"hspace": 0, "wspace": 0},
+    # constrained_layout=True,
+)
 
-plt.errorbar(
+# ------------- linear axis plot ---------------
+axes[0].errorbar(
     oxygen_estimated["depth"].pint.to("m").pint.m,
     oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
     yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
@@ -117,157 +180,160 @@ plt.errorbar(
 )
 
 n = 0
-for year_bin, poc in year_split.items():
+for year_bin, author_dict in year_split.items():
     label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
-    plt.errorbar(
-        poc["depth"].pint.to("m").pint.m + 5 * n,
-        poc["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-        xerr=year_split_std[year_bin]["depth"].pint.to("m").pint.m,
-        yerr=year_split_std[year_bin]["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-        c=TABLEAU[n],
-        label="years " + label,
-        zorder=0,
-        ls="",
-        # lw=1,
-        capsize=5,
-        marker="o",
-        markeredgecolor="k",
-    )
+    m = 0
+    for author, poc in author_dict.items():
+        if poc["carbon_flux_from_log"].notna().any():
+            std_loc = year_split_std[year_bin][author]
+            axes[0].errorbar(
+                poc["depth"].pint.to("m").pint.m,
+                poc["carbon_flux_from_log"].pint.to("mmol/m^2/day").pint.m,
+                xerr=std_loc["depth"].pint.to("m").pint.m,
+                yerr=np.array(
+                    [
+                        poc["carbon_flux_from_log"].pint.to("mmol/m^2/day").pint.m
+                        - std_loc["carbon_flux_from_log_low"]
+                        .pint.to("mmol/m^2/day")
+                        .pint.m,
+                        std_loc["carbon_flux_from_log_up"]
+                        .pint.to("mmol/m^2/day")
+                        .pint.m
+                        - poc["carbon_flux_from_log"].pint.to("mmol/m^2/day").pint.m,
+                    ]
+                ),
+                c=TABLEAU[n],
+                zorder=0,
+                ls="",
+                capsize=5,
+                marker=AUTHOR_SYMBOL[author],
+                markersize=5,
+                markeredgecolor="k",
+            )
+            m += 1
     n += 1
 
-plt.ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
-plt.xlim(0, 1100)
-plt.ylim(0, 4.3)
-# plt.yscale("log")
-plt.legend(loc="upper right", labelspacing = 0.4)
-plt.xlabel("depth [m]")
+# ------------- make mock plots for data ---------------
+for author, symbol in AUTHOR_SYMBOL.items():
+    axes[0].scatter(
+        [-1],
+        [-1],
+        label="authors " + author,
+        c="0.7",
+        s=25,
+        marker=AUTHOR_SYMBOL[author],
+    )
 
+for n, year_bin in enumerate(year_split.keys()):
+    label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
+    axes[0].scatter(
+        [-1],
+        [-1],
+        label="years " + label,
+        c=TABLEAU[n],
+        marker="o",
+        s=25,
+    )
+
+# ------------- legends and labels ---------------
+axes[0].set_ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
+axes[0].set_ylim(0, 8)
+axes[0].legend(loc=(0.33, 0.73),  ncol=3)
+axes[0].set_xlabel("depth [m]")
+
+secax = axes[0].secondary_yaxis(
+    "right", functions=(mol_to_g, g_to_mol)
+)
+secax.set_ylabel(r"poc flux [mg/$\textrm{m}^2$ day]")
+
+# ------------- log-scale plots ---------------
+axes[1].errorbar(
+    oxygen_estimated["depth"].pint.to("m").pint.m,
+    oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+    yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
+    ls="--",
+    lw=1,
+    c="k",
+    zorder=1,
+    capsize=5,
+    marker="o",
+    markeredgecolor="k",
+    label="oxygen method predictions",
+)
+
+n = 0
+for year_bin, author_dict in year_split.items():
+
+    m = 0
+    for author, poc in author_dict.items():
+        if poc["carbon_flux_from_log"].notna().any():
+            std_loc = year_split_std[year_bin][author]
+            axes[1].errorbar(
+                poc["depth"].pint.to("m").pint.m,
+                poc["carbon_flux_from_log"].pint.to("mmol/m^2/day").pint.m,
+                xerr=std_loc["depth"].pint.to("m").pint.m,
+                yerr=np.array(
+                    [
+                        poc["carbon_flux_from_log"].pint.to("mmol/m^2/day").pint.m
+                        - std_loc["carbon_flux_from_log_low"]
+                        .pint.to("mmol/m^2/day")
+                        .pint.m,
+                        std_loc["carbon_flux_from_log_up"]
+                        .pint.to("mmol/m^2/day")
+                        .pint.m
+                        - poc["carbon_flux_from_log"].pint.to("mmol/m^2/day").pint.m,
+                    ]
+                ),
+                c=TABLEAU[n],
+                zorder=0,
+                ls="",
+                capsize=5,
+                marker=AUTHOR_SYMBOL[author],
+                markersize=5,
+                markeredgecolor="k",
+            )
+            m += 1
+    n += 1
+
+# ------------- make mock plots for data ---------------
+for author, symbol in AUTHOR_SYMBOL.items():
+    axes[1].scatter(
+        [-1],
+        [-1],
+        label="authors " + author,
+        c="0.7",
+        marker=AUTHOR_SYMBOL[author],
+        s=25,
+    )
+
+for n, year_bin in enumerate(year_split.keys()):
+    label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
+    axes[1].scatter(
+        [-1],
+        [-1],
+        label="years " + label,
+        c=TABLEAU[n],
+        marker="o",
+        s=25,
+    )
+
+# ------------- legends and labels ---------------
+axes[1].set_ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
+axes[1].set_ylim(2e-1, 13)
+axes[1].set_yscale("log")
+axes[1].legend(ncols=3, loc=(0.33, 0.73))
+
+secax = axes[1].secondary_yaxis(
+    "right", functions=(mol_to_g, g_to_mol)
+)
+secax.set_ylabel(r"poc flux [mg/$\textrm{m}^2$ day]")
+
+plt.xlim(0, 1100)
+plt.xlabel(r"depth z [m]")
+
+# ------------- save ---------------
 to_save = OUTPUT_FILE_LOC / f"carbon_flux.pdf"
-plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
-
-plt.close()
-
-fig = plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
-
-plt.errorbar(
-    oxygen_estimated["depth"].pint.to("m").pint.m,
-    oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-    yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
-    ls="--",
-    lw=1,
-    c="k",
-    zorder=1,
-    capsize=5,
-    marker="o",
-    markeredgecolor="k",
-    label="oxygen method predictions",
-)
-
-n = 0
-for year_bin, poc in year_split.items():
-    label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
-    plt.errorbar(
-        poc["depth"].pint.to("m").pint.m + 5 * n,
-        poc["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-        xerr=year_split_std[year_bin]["depth"].pint.to("m").pint.m,
-        yerr=year_split_std[year_bin]["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-        c=TABLEAU[n],
-        label="years " + label,
-        zorder=0,
-        ls="",
-        # lw=1,
-        capsize=5,
-        marker="o",
-        markeredgecolor="k",
-    )
-    n += 1
-
-plt.ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
-plt.xlim(0, 1100)
-plt.ylim(0, 10)
-# plt.yscale("log")
-plt.legend(loc="upper right", labelspacing = 0.4)
-plt.xlabel("depth [m]")
-
-to_save = OUTPUT_FILE_LOC / f"carbon_flux_big_yrange.pdf"
 plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
 
 # plt.show()
 
-
-# plt.scatter(
-#     carbon_flux["depth"].pint.to("m").pint.m,
-#     carbon_flux["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-#     c=TABLEAU[2],
-#     zorder=4,
-#     # s=4,
-# )
-
-# plt.errorbar(
-#     sediment_estapa["depth"].pint.to("m").pint.m,
-#     sediment_estapa["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-#     yerr=sediment_estapa["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
-#     ls="",
-#     c=TABLEAU[1],
-#     capsize=5,
-#     zorder=2,
-#     marker="o",
-#     markeredgecolor="k",
-#     label="Estapa et. al. (2021), sediment traps",
-# )
-
-# plt.errorbar(
-#     sediment_wong["depth"].pint.to("m").pint.m,
-#     sediment_wong["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-#     yerr=sediment_wong["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
-#     ls="",
-#     c=TABLEAU[2],
-#     capsize=2,
-#     capthick=0.1,
-#     elinewidth=1,
-#     markersize=3,
-#     zorder=1,
-#     marker="o",
-#     markeredgecolor="k",
-#     label="Wong et. al. (1999), sediment traps",
-# )
-
-# plt.scatter(
-#     poc_flux_measurements[poc_flux_measurements["month"] == 6]["depth"]
-#     .pint.to("m")
-#     .pint.m,
-#     poc_flux_measurements[poc_flux_measurements["month"] == 6]["carbon_flux"]
-#     .pint.to("mmol/m^2/day")
-#     .pint.m,
-#     c=TABLEAU[0],
-#     edgecolors="none",
-#     s=10,
-#     alpha=0.5,
-#     label="june",
-#     zorder=0,
-# )
-
-# plt.scatter(
-#     poc_flux_measurements[poc_flux_measurements["month"] == 2]["depth"]
-#     .pint.to("m")
-#     .pint.m+10,
-#     poc_flux_measurements[poc_flux_measurements["month"] == 2]["carbon_flux"]
-#     .pint.to("mmol/m^2/day")
-#     .pint.m,
-#     c=TABLEAU[1],
-#     edgecolors="none",
-#     s=10,
-#     alpha=0.5,
-#     label="january",
-#     zorder=0,
-# )
-
-# plt.scatter(
-#     thorium["depth"].pint.to("m").pint.m,
-#     thorium["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-#     c=TABLEAU[4],
-#     edgecolors="k",
-#     s=20,
-#     label="thorium method, Buesseler et. al. (2020)",
-#     zorder=0,
-# )

@@ -486,7 +486,7 @@ def bootstrap_seasonality(raw_df, zargs, how_many=300, **kwargs):
     return seasonality_df
 
 
-def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
+def compute_flux(model, X_initial, info_dict, units_dict, eddy_surface=eddy_surface, **kwargs):
 
     depth_bins = info_dict["bin_list"]
     widths = np.diff(depth_bins)
@@ -498,9 +498,9 @@ def compute_flux(model, X_initial, info_dict, units_dict, **kwargs):
     oxygen_units = units_dict["oxygen"]
     derivative_units = oxygen_units / ureg.meter
 
-    # Compute carbon flux (for refference see paper TODO) in the middle of depth bins
+    # Compute carbon flux (for refference see paper TODO) in the begginign of depth bins
 
-    zargs = (bin_left + bin_right) / 2
+    zargs = (bin_left + bin_right) / 2 
     avg = get_average_series(model, X_initial, info_dict, zargs, **kwargs)
 
     derivatives = (
