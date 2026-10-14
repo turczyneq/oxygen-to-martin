@@ -8,6 +8,8 @@ import numpy as np
 
 import statsmodels.api as sm
 
+import scipy.integrate as integ
+
 import tqdm
 
 HERE = Path(__file__).resolve().parent.parent
@@ -65,13 +67,34 @@ with open(INPUT_FILE_CONSTANTS, "r") as file:
 
 
 def from_constants(name):
-    return PHYSICAL_QUANTITIES[name]["value"]
+    return PHYSICAL_QUANTITIES[name]["value"] * ureg(PHYSICAL_QUANTITIES[name]["units"])
 
 
 MOLECULAR_WEIGHT = 12 * ureg("g/mol")
-eddy_surface = from_constants("eddy_surface") * ureg("m^2/s")
-eddy_quiescent = from_constants("eddy_quiescent") * ureg("m^2/s")
-eddy_attenuation = from_constants("eddy_attenuation") * ureg("1/m")
+eddy_unit = ureg("m^2/s")
+eddy_surface = from_constants("eddy_surface")
+eddy_surface_sem = from_constants("eddy_surface_sem")
+eddy_quiescent = from_constants("eddy_quiescent")
+eddy_quiescent_sem = from_constants("eddy_quiescent_sem")
+eddy_attenuation = from_constants("eddy_attenuation")
+
+
+def average_eddy(z_list, eddy_surface=eddy_surface, eddy_quiescent=eddy_quiescent):
+
+    def kappa(z):
+        return (
+            eddy_surface * np.exp(-eddy_attenuation * z * ureg("m")) + eddy_quiescent
+        ) / eddy_unit
+
+    return (
+        np.array(
+            [
+                integ.quad(kappa, z_min, z_max)[0] / (z_max - z_min)
+                for z_min, z_max in zip(z_list[:-1], z_list[1:])
+            ]
+        )
+        * eddy_unit
+    )
 
 
 # =========================
@@ -486,11 +509,20 @@ def bootstrap_seasonality(raw_df, zargs, how_many=300, **kwargs):
     return seasonality_df
 
 
-def compute_flux(model, X_initial, info_dict, units_dict, eddy_surface=eddy_surface, **kwargs):
+def compute_flux(
+    model,
+    X_initial,
+    info_dict,
+    units_dict,
+    eddy_surface=eddy_surface,
+    eddy_quiescent=eddy_quiescent,
+    **kwargs,
+):
 
     depth_bins = info_dict["bin_list"]
     widths = np.diff(depth_bins)
     vertical_normalisation = widths[-1]
+    delta_z = widths[0]
     bin_left = depth_bins[:-1]
     bin_right = depth_bins[1:]
 
@@ -500,7 +532,7 @@ def compute_flux(model, X_initial, info_dict, units_dict, eddy_surface=eddy_surf
 
     # Compute carbon flux (for refference see paper TODO) in the begginign of depth bins
 
-    zargs = (bin_left + bin_right) / 2 
+    zargs = (bin_left + bin_right) / 2
     avg = get_average_series(model, X_initial, info_dict, zargs, **kwargs)
 
     derivatives = (
@@ -548,14 +580,94 @@ def compute_flux(model, X_initial, info_dict, units_dict, eddy_surface=eddy_surf
     # ============================
     # Compute vertical carbon flux
     # ============================
-    kappa = (
-        eddy_surface * np.exp(-eddy_attenuation * result_df["depth"]) + eddy_quiescent
+
+    kappa = average_eddy(
+        depth_bins,
+        eddy_surface=eddy_surface,
+        eddy_quiescent=eddy_quiescent,
     )
+
+    surface_deriv = result_df.iloc[0]["oxy_derivative"]
+    surface_deriv_se = result_df.iloc[0]["oxy_derivative_se"]
+    surface_eddy = kappa[0]
+
     result_df["carbon_flux"] = -kappa * result_df["oxy_derivative"]
-    result_df["carbon_flux"] = (
-        result_df["carbon_flux"] - result_df["carbon_flux"].iloc[0]
+    result_df["eddy_diffusivity"] = kappa
+    result_df["eddy_diffusivity"] = result_df["eddy_diffusivity"].astype(
+        f"pint[{eddy_unit}]"
     )
-    result_df["carbon_flux_se"] = kappa * result_df["oxy_derivative_se"]
+    result_df["carbon_flux"] = (
+        result_df["carbon_flux"] - result_df.iloc[0]["carbon_flux"]
+    )
+    result_df["carbon_flux_se"] = np.sqrt(
+        (kappa * result_df["oxy_derivative_se"]) ** 2
+        + (surface_eddy * surface_deriv_se) ** 2
+        + eddy_quiescent_sem**2 * (surface_deriv - result_df["oxy_derivative"]) ** 2
+        + eddy_surface_sem**2
+        * (
+            (1 / (eddy_attenuation * delta_z * ureg("m")))
+            * (1 - np.exp(-delta_z * ureg("m") * eddy_attenuation))
+            * (
+                surface_deriv
+                - result_df["oxy_derivative"]
+                * np.exp(-bin_left * ureg("m") * eddy_attenuation)
+            )
+        )
+        ** 2
+    )
+
+    # ============================
+    # Compute transfer efficiency
+    # ============================
+
+    result_df_temp = result_df.copy()
+    result_df_temp["bin_left"] = bin_left
+    temp = result_df_temp[result_df_temp["depth"] > 100 * ureg("m")]
+    euph_flux = temp.iloc[0]["carbon_flux"]
+    euph_deriv = temp.iloc[0]["oxy_derivative"]
+    euph_deriv_se = temp.iloc[0]["oxy_derivative_se"]
+    euph_eddy = temp.iloc[0]["eddy_diffusivity"]
+    euph_ne_dz = temp.iloc[0]["bin_left"]
+    result_df["transfer_efficiency"] = result_df["carbon_flux"] / euph_flux
+    result_df_temp["term1"] = (
+        surface_deriv_se
+        * surface_eddy
+        * (result_df["carbon_flux"] - euph_flux)
+        / euph_flux**2
+    )
+    result_df_temp["term2"] = (
+        euph_deriv_se * result_df["carbon_flux"] * euph_eddy / euph_flux**2
+    )
+    result_df_temp["term3"] = result_df["oxy_derivative_se"] * kappa / euph_flux
+    result_df_temp["term4"] = eddy_quiescent_sem * (
+        (
+            euph_deriv * result_df["carbon_flux"]
+            - result_df["oxy_derivative"] * euph_flux
+            + surface_deriv * (euph_flux - result_df["carbon_flux"])
+        )
+        / euph_flux**2
+    )
+    result_df_temp["term5"] = (
+        (eddy_surface_sem / (delta_z * ureg("m") * eddy_attenuation * euph_flux**2))
+        * (1 - np.exp(-delta_z * ureg("m") * eddy_attenuation))
+        * (
+            surface_deriv * (result_df["carbon_flux"] - euph_flux)
+            + result_df["oxy_derivative"]
+            * euph_flux
+            * np.exp(-bin_left * ureg("m") * eddy_attenuation)
+            - euph_deriv
+            * result_df["carbon_flux"]
+            * np.exp(-euph_ne_dz * ureg("m") * eddy_attenuation)
+        )
+    )
+
+    result_df["transfer_efficiency_sem"] = np.sqrt(
+        result_df_temp["term1"] ** 2
+        + result_df_temp["term2"] ** 2
+        + result_df_temp["term3"] ** 2
+        + result_df_temp["term4"] ** 2
+        + result_df_temp["term5"] ** 2
+    )
 
     return result_df
 

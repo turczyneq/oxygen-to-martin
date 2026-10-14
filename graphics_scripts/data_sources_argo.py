@@ -15,13 +15,13 @@ STYLE_FILE = HERE / ".." / "styles" / "oxygen.mplstyle"
 OUTPUT_DIR = HERE / ".." / "graphics"
 OUTPUT_DIR.mkdir(exist_ok=True)
 
-OUTPUT_FILE = OUTPUT_DIR / "multipanel_data_sources.pdf"
+OUTPUT_FILE = OUTPUT_DIR / "argo_data_sources.pdf"
 
 # =========================
 # Figure settings
 # =========================
-FIG_WIDTH = 6
-FIG_HEIGHT = 2
+FIG_WIDTH = 6 * (1.05)
+FIG_HEIGHT = 2 * (1.05)
 FONT_SIZE = 9
 
 plt.style.use(STYLE_FILE)
@@ -69,6 +69,7 @@ ax_left.scatter(
     edgecolors="none",
     s=2,
     c="C1",
+    rasterized=True,
 )
 ax_left.scatter(
     df.e / 1000,
@@ -77,6 +78,7 @@ ax_left.scatter(
     s=2,
     label="pts",
     c="C0",
+    rasterized=True,
 )
 ax_left.scatter(
     [0],
@@ -91,6 +93,7 @@ ax_right.scatter(
     df.z,
     edgecolors="none",
     s=2,
+    rasterized=True,
 )
 
 from matplotlib.patches import Circle
@@ -101,19 +104,23 @@ ax_left.add_patch(circle)
 ticks = [-100, 0, 100]
 box = 150
 
-ax_right.set_ylim([None,2000])
+ax_right.set_ylim([None, 2000])
 ax_right.invert_yaxis()  # ocean style
+ax_right.set_xlabel("date")
+ax_right.set_ylabel("depth $z$ [m]")
 ax_left.set_aspect("equal")
 ax_left.set_xticks(ticks)
 ax_left.set_yticks(ticks)
 ax_left.set_xlim([-box, box])
 ax_left.set_ylim([-box, box])
+ax_left.set_xlabel("eastings $x$ [km]")
+ax_left.set_ylabel("northings $y$ [km]")
 
 LABEL_X = -0.15
 LABEL_Y = 1.0
 for ax, label in [
-    (ax_left, "(A)"),
-    (ax_right, "(B)"),
+    (ax_left, "a)"),
+    (ax_right, "b)"),
 ]:
     ax.text(
         LABEL_X,
@@ -124,5 +131,7 @@ for ax, label in [
         zorder=999,
     )
 
-if __name__ == "__main__":
-    plt.show()
+plt.savefig(OUTPUT_FILE, bbox_inches="tight", pad_inches=0.01, dpi=700)
+
+# if __name__ == "__main__":
+#     plt.show()

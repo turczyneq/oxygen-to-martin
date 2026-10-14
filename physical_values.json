@@ -34,12 +34,22 @@
         "units": "umol_phot / (m^2 s) / mW / cm^2"
     },
     "eddy_surface": {
-        "value": 1e-3,
+        "value": 8.5e-4,
+        "units": "m^2/s",
+        "reference": "TODO"
+    },
+    "eddy_surface_sem": {
+        "value": 0.4e-4,
         "units": "m^2/s",
         "reference": "TODO"
     },
     "eddy_quiescent": {
-        "value": 11e-6,
+        "value": 1.1e-5,
+        "units": "m^2/s",
+        "reference": "TODO"
+    },
+    "eddy_quiescent_sem": {
+        "value": 0.3e-5,
         "units": "m^2/s",
         "reference": "TODO"
     },

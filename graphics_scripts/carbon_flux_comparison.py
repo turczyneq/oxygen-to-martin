@@ -32,11 +32,14 @@ def from_constants(name):
 
 MOLECULAR_WEIGHT = 12 * ureg("g/mol")
 
+
 def mol_to_g(mol_flux):
     return mol_flux * 12
 
+
 def g_to_mol(g_flux):
     return g_flux / 12
+
 
 # --- import data ---
 oxygen_estimated = _pint_csv.pint_pandas_from_csv(CARBON_FLUX_PATH)
@@ -138,8 +141,8 @@ year_split_std = {
 }
 
 # --- prepare style ---
-FIGURE_WIDTH = 12
-FIGURE_HEIGHT = 6
+FIGURE_WIDTH = 7 * (1.15)
+FIGURE_HEIGHT = 5 * (1.15)
 
 SYMBOLS = ["s", "D", "v", "P", "^", "<", ">", "*"]
 AUTHOR_SYMBOL = {
@@ -165,7 +168,7 @@ fig, axes = plt.subplots(
 )
 
 # ------------- linear axis plot ---------------
-axes[0].errorbar(
+oxy = axes[0].errorbar(
     oxygen_estimated["depth"].pint.to("m").pint.m,
     oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
     yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
@@ -213,8 +216,8 @@ for year_bin, author_dict in year_split.items():
             m += 1
     n += 1
 
-# ------------- make mock plots for data ---------------
-for author, symbol in AUTHOR_SYMBOL.items():
+# ------------- make mock plots for data ---------------:
+authors = [
     axes[0].scatter(
         [-1],
         [-1],
@@ -223,31 +226,37 @@ for author, symbol in AUTHOR_SYMBOL.items():
         s=25,
         marker=AUTHOR_SYMBOL[author],
     )
+    for author, symbol in AUTHOR_SYMBOL.items()
+]
 
+years = []
 for n, year_bin in enumerate(year_split.keys()):
     label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
-    axes[0].scatter(
-        [-1],
-        [-1],
-        label="years " + label,
-        c=TABLEAU[n],
-        marker="o",
-        s=25,
-    )
+    years += [
+        axes[0].scatter(
+            [-1],
+            [-1],
+            label="years " + label,
+            c=TABLEAU[n],
+            marker="o",
+            s=25,
+        )
+    ]
 
 # ------------- legends and labels ---------------
-axes[0].set_ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
+axes[0].set_ylabel(r"poc flux $j_\textrm{POC}$ [mmol/$\textrm{m}^2$ day]")
 axes[0].set_ylim(0, 8)
-axes[0].legend(loc=(0.33, 0.73),  ncol=3)
+leg1 = axes[0].legend(loc=(0.33, 0.7), ncol=2, handles=authors)
+leg2 = axes[0].legend(loc=(0.618, 0.41), handles=years + [oxy])
+axes[0].add_artist(leg1)
+axes[0].add_artist(leg2)
 axes[0].set_xlabel("depth [m]")
 
-secax = axes[0].secondary_yaxis(
-    "right", functions=(mol_to_g, g_to_mol)
-)
-secax.set_ylabel(r"poc flux [mg/$\textrm{m}^2$ day]")
+secax = axes[0].secondary_yaxis("right", functions=(mol_to_g, g_to_mol))
+secax.set_ylabel(r"poc flux $j_\textrm{POC}$ [mg/$\textrm{m}^2$ day]")
 
 # ------------- log-scale plots ---------------
-axes[1].errorbar(
+oxy = axes[1].errorbar(
     oxygen_estimated["depth"].pint.to("m").pint.m,
     oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
     yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
@@ -260,6 +269,7 @@ axes[1].errorbar(
     markeredgecolor="k",
     label="oxygen method predictions",
 )
+
 
 n = 0
 for year_bin, author_dict in year_split.items():
@@ -296,44 +306,49 @@ for year_bin, author_dict in year_split.items():
     n += 1
 
 # ------------- make mock plots for data ---------------
-for author, symbol in AUTHOR_SYMBOL.items():
+authors = [
     axes[1].scatter(
         [-1],
         [-1],
         label="authors " + author,
         c="0.7",
-        marker=AUTHOR_SYMBOL[author],
         s=25,
+        marker=AUTHOR_SYMBOL[author],
     )
+    for author, symbol in AUTHOR_SYMBOL.items()
+]
 
+years = []
 for n, year_bin in enumerate(year_split.keys()):
     label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
-    axes[1].scatter(
-        [-1],
-        [-1],
-        label="years " + label,
-        c=TABLEAU[n],
-        marker="o",
-        s=25,
-    )
+    years += [
+        axes[1].scatter(
+            [-1],
+            [-1],
+            label="years " + label,
+            c=TABLEAU[n],
+            marker="o",
+            s=25,
+        )
+    ]
 
 # ------------- legends and labels ---------------
-axes[1].set_ylabel(r"poc flux [mmol/$\textrm{m}^2$ day]")
-axes[1].set_ylim(2e-1, 13)
+axes[1].set_ylabel(r"poc flux $j_\textrm{POC}$ [mmol/$\textrm{m}^2$ day]")
+axes[1].set_ylim(3e-1, 13)
 axes[1].set_yscale("log")
-axes[1].legend(ncols=3, loc=(0.33, 0.73))
+# leg1 = axes[1].legend(loc=(0.33, 0.7), ncol=2, handles=authors)
+# leg2 = axes[1].legend(handles=years + [oxy, fill])
+# axes[1].add_artist(leg1)
+# axes[1].add_artist(leg2)
 
-secax = axes[1].secondary_yaxis(
-    "right", functions=(mol_to_g, g_to_mol)
-)
-secax.set_ylabel(r"poc flux [mg/$\textrm{m}^2$ day]")
+secax = axes[1].secondary_yaxis("right", functions=(mol_to_g, g_to_mol))
+secax.set_ylabel(r"poc flux $j_\textrm{POC}$ [mg/$\textrm{m}^2$ day]")
 
 plt.xlim(0, 1100)
-plt.xlabel(r"depth z [m]")
+plt.xlabel(r"depth $z$ [m]")
 
 # ------------- save ---------------
 to_save = OUTPUT_FILE_LOC / f"carbon_flux.pdf"
 plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
 
 # plt.show()
-

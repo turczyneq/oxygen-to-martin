@@ -39,13 +39,16 @@ with open(INPUT_FILE_CONSTANTS, "r") as file:
 
 
 def from_constants(name):
-    return PHYSICAL_QUANTITIES[name]["value"]
+    return PHYSICAL_QUANTITIES[name]["value"] * ureg(PHYSICAL_QUANTITIES[name]["units"])
 
 
 MOLECULAR_WEIGHT = 12 * ureg("g/mol")
-eddy_surface = from_constants("eddy_surface") * ureg("m^2/s")
-eddy_quiescent = from_constants("eddy_quiescent") * ureg("m^2/s")
-eddy_attenuation = from_constants("eddy_attenuation") * ureg("1/m")
+eddy_unit = ureg("m^2/s")
+eddy_surface = from_constants("eddy_surface")
+eddy_surface_sem = from_constants("eddy_surface_sem")
+eddy_quiescent = from_constants("eddy_quiescent")
+eddy_quiescent_sem = from_constants("eddy_quiescent_sem")
+eddy_attenuation = from_constants("eddy_attenuation")
 
 # =========================
 # Import and make fits of argo, and compute carbon flux

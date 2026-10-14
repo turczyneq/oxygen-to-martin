@@ -8,7 +8,8 @@ import datetime
 # Paths
 # =========================
 HERE = pathlib.Path(__file__).resolve().parent
-SEDIMENT_DATA = HERE / ".." / "data" / "sediment_traps_papa.csv"
+# SEDIMENT_DATA = HERE / ".." / "data" / "sediment_traps_papa.csv"
+SEDIMENT_DATA = HERE / ".." / "data" / "poc_fluxes.csv"
 
 STYLE_FILE = HERE / ".." / "styles" / "oxygen.mplstyle"
 
@@ -37,11 +38,10 @@ df_raw = df_raw.rename(
     columns={
         "eastings_wrt_station [m]": "e",
         "northings_wrt_station [m]": "n",
-        "date_start [No Unit]": "date_string",
         "depth [m]": "z",
     }
-)[["e", "n", "z", "date_string"]]
-df_raw["date"] = pd.to_datetime(df_raw["date_string"], format="ISO8601")
+)
+df_raw["date"] = pd.to_datetime(df_raw["date [No Unit]"], format="ISO8601")
 
 # =========================
 # Create figure

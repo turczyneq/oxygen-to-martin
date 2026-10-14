@@ -26,13 +26,15 @@ TIME_RESULTS = {
 }
 AVERAGE_OXYGEN = _pint_csv.pint_pandas_from_csv(AVERAGE_OXYGEN_OUTPUT)
 
+label_list = {"jan": "January", "apr": "April", "jul": "July", "oct": "October"}
+
 # --- prepare style ---
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 
 TABLEAU = list(mcolors.TABLEAU_COLORS)
 
-FIGURE_WIDTH = 10
-FIGURE_HEIGHT = 6
+FIGURE_WIDTH = 6 * (1.15)
+FIGURE_HEIGHT = 2.5 * (1.15)
 
 plt.style.use(STYLE_FILE)
 plt.rcParams.update({"lines.marker": ""})
@@ -42,12 +44,15 @@ fig = plt.figure(figsize=(FIGURE_WIDTH, FIGURE_HEIGHT))
 
 n = 0
 for key, df in TIME_RESULTS.items():
+    
+    to_label = label_list[key]
+
     plt.plot(
         df["depth"].pint.m,
         df["oxygen"].pint.to("mmol/m^3").pint.m,
         c=TABLEAU[1 + n],
         lw=1,
-        label=f"oxygen during {key}",
+        label=f"oxygen during {to_label}",
     )
     n += 1
 
@@ -56,7 +61,7 @@ plt.plot(
     AVERAGE_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m,
     c='k',
     label=f"average over time",
-    lw=3,
+    lw=2,
     zorder=99,
 )
 
@@ -86,19 +91,25 @@ plt.scatter(
     s=1,
     edgecolors="none",
     rasterized=True,
-    label="argo floats results",
     zorder=0,
     c=TABLEAU[0]
 )
 
-plt.legend(loc=(0.7, 0.4))
+plt.scatter(
+    [-1],
+    [-1],
+    label="argo floats results",
+    edgecolors="none",
+)
+
+plt.legend(loc=(0.66, 0.46))
 
 plt.xlim(0, 2000)
 plt.ylim(0, 340)
 # plt.yscale("log")
 # plt.gca().invert_yaxis()
 
-plt.ylabel(r"oxygen concentration $O_2$ [$\mu\textrm{molO}_2/\textrm{m}^3$]")
+plt.ylabel(r"oxygen $\textrm{O}_2$ [$\mu\textrm{molO}_2/\textrm{m}^3$]")
 plt.xlabel(r"depth $z$ [$\textrm{m}$]")
 
-plt.savefig(TO_SAVE, bbox_inches="tight", pad_inches=0.05)
+plt.savefig(TO_SAVE, bbox_inches="tight", pad_inches=0.05, dpi=700)
