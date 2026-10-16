@@ -9,7 +9,7 @@ times = {"jan": 0.0, "apr": 365 / 4, "jul": 365 / 2, "oct": 365 * (3 / 4)}
 
 HERE = Path(__file__).resolve().parent.parent
 
-INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_papa.csv"
+INPUT_FILE_ARGO_PAPA = HERE / "data" / "argo_papa.csv"
 INPUT_FILE_RESULTS = HERE / "analysis" / "results"
 
 TIME_RESULTS_PATH = {
@@ -20,7 +20,7 @@ AVERAGE_OXYGEN_OUTPUT = INPUT_FILE_RESULTS / "average_days_argo.csv"
 TO_SAVE = HERE / "graphics" / "argo_oxygen_concentration.pdf"
 
 # --- import data ---
-ARGO_OXYGEN = _pint_csv.pint_pandas_from_csv(INPUT_FILE_ARGO_ALOHA)
+ARGO_OXYGEN = _pint_csv.pint_pandas_from_csv(INPUT_FILE_ARGO_PAPA)
 TIME_RESULTS = {
     key: _pint_csv.pint_pandas_from_csv(path) for key, path in TIME_RESULTS_PATH.items()
 }
@@ -109,7 +109,7 @@ plt.ylim(0, 340)
 # plt.yscale("log")
 # plt.gca().invert_yaxis()
 
-plt.ylabel(r"oxygen $\textrm{O}_2$ [$\mu\textrm{molO}_2/\textrm{m}^3$]")
+plt.ylabel(r"oxygen $\textrm{O}_2$ [$\textrm{mmol\,O}_2/\textrm{m}^3$]")
 plt.xlabel(r"depth $z$ [$\textrm{m}$]")
 
 plt.savefig(TO_SAVE, bbox_inches="tight", pad_inches=0.05, dpi=700)

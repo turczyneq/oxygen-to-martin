@@ -9,7 +9,7 @@
     },
     "ml_to_umol_O2": {
         "value": 44.66,
-        "units": "umol_O_2/ml",
+        "units": "umol/ml",
         "comment": "molar volume, C = 22391 ml/mol_O_2, so 1/C = 44.66 umol_O_2/ml",
         "reference": "Garcia Herncin E., Gordon Louis I., (1992), Oxygen solubility in seawater: Better fitting equations, Limnology and Oceanography, 37"
     },

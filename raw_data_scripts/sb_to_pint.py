@@ -38,8 +38,8 @@ def pint_from_sb_path(
     absolute_path = pathlib.Path(file_path).resolve()
     data_wrapped = sb_support.readSB(
         filename=str(absolute_path),
-        mask_above_detection_limit=np.NaN,
-        mask_below_detection_limit=np.NaN,
+        mask_above_detection_limit=np.nan,
+        mask_below_detection_limit=np.nan,
         no_warn=True,
     )
     records = data_wrapped.data
