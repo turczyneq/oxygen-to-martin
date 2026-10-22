@@ -93,7 +93,6 @@ def average_eddy(z_list, eddy_surface=eddy_surface, eddy_quiescent=eddy_quiescen
                 for z_min, z_max in zip(z_list[:-1], z_list[1:])
             ]
         )
-        * eddy_unit
     )
 
 
@@ -516,6 +515,7 @@ def compute_flux(
     units_dict,
     eddy_surface=eddy_surface,
     eddy_quiescent=eddy_quiescent,
+    eddy_attenuation=eddy_attenuation,
     **kwargs,
 ):
 
@@ -581,21 +581,23 @@ def compute_flux(
     # Compute vertical carbon flux
     # ============================
 
-    kappa = average_eddy(
+    kappa_abs = average_eddy(
         depth_bins,
         eddy_surface=eddy_surface,
         eddy_quiescent=eddy_quiescent,
     )
+    kappa = kappa_abs * eddy_unit
 
     surface_deriv = result_df.iloc[0]["oxy_derivative"]
     surface_deriv_se = result_df.iloc[0]["oxy_derivative_se"]
     surface_eddy = kappa[0]
 
     result_df["carbon_flux"] = -kappa * result_df["oxy_derivative"]
-    result_df["eddy_diffusivity"] = kappa
+    result_df["eddy_diffusivity"] = kappa_abs
     result_df["eddy_diffusivity"] = result_df["eddy_diffusivity"].astype(
         f"pint[{eddy_unit}]"
     )
+    
     result_df["carbon_flux"] = (
         result_df["carbon_flux"] - result_df.iloc[0]["carbon_flux"]
     )
