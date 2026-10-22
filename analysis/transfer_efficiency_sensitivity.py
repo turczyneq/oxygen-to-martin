@@ -70,7 +70,7 @@ for eddy_surf in surface_list:
             eddy_quiescent=eddy_quiescent,
             eddy_attenuation=eddy_attenuation,
         )
-    )[["depth", "transfer_efficiency"]]
+    )[["depth", "transfer_efficiency", "transfer_efficiency_sem_pure_oxy"]]
     temp["eddy_surface"] = eddy_surf
     test_surface_diffusivity = pd.concat(
         [test_surface_diffusivity, temp], ignore_index=True
@@ -96,7 +96,7 @@ for eddy_quiesc in deep_list:
             eddy_quiescent=eddy_quiesc * eddy_unit,
             eddy_attenuation=eddy_attenuation,
         )
-    )[["depth", "transfer_efficiency"]]
+    )[["depth", "transfer_efficiency", "transfer_efficiency_sem_pure_oxy"]]
     temp["eddy_surface"] = eddy_quiesc
     test_quiescent_diffusivity = pd.concat(
         [test_quiescent_diffusivity, temp], ignore_index=True

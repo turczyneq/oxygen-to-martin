@@ -671,6 +671,12 @@ def compute_flux(
         + result_df_temp["term5"] ** 2
     )
 
+    result_df["transfer_efficiency_sem_pure_oxy"] = np.sqrt(
+        result_df_temp["term1"] ** 2
+        + result_df_temp["term2"] ** 2
+        + result_df_temp["term3"] ** 2
+    )
+
     return result_df
 
 

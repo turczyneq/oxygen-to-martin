@@ -40,46 +40,6 @@ eddy_surface_sem = from_constants("eddy_surface_sem")
 eddy_quiescent = from_constants("eddy_quiescent")
 eddy_quiescent_sem = from_constants("eddy_quiescent_sem")
 eddy_attenuation = from_constants("eddy_attenuation")
-log_mean_surf = -7.07
-log_mean_surf_sem = 0.05
-log_mean_quie = -11.4
-log_mean_quie_sem = 0.3
-
-# --- define gauss ---
-
-
-def dist_surface(kappa):
-    return np.exp(
-        -((np.log(kappa) - log_mean_surf) ** 2) / (2 * log_mean_surf_sem**2)
-    ) / np.sqrt(2 * np.pi * log_mean_surf_sem**2)
-
-
-surf_norm = float(np.sqrt(2 * np.pi * log_mean_surf_sem**2))
-
-
-def surf_f_1(x):
-    return x * surf_norm
-
-
-def surf_f_inv(x):
-    return x / surf_norm
-
-
-def dist_quiescent(kappa):
-    return np.exp(
-        -((np.log(kappa) - log_mean_quie) ** 2) / (2 * log_mean_quie_sem**2)
-    ) / np.sqrt(2 * np.pi * log_mean_quie_sem**2)
-
-
-quie_norm = float(np.sqrt(2 * np.pi * log_mean_quie_sem**2))
-
-
-def quie_f_1(x):
-    return x * quie_norm
-
-
-def quie_f_inv(x):
-    return x / quie_norm
 
 
 # --- import sensitivity analysis ---
@@ -92,6 +52,7 @@ te_500m_vary_quiescent = np.array(
         [
             float(key / eddy_unit),
             float(df["transfer_efficiency"][df["depth"] == index].iloc[0]),
+            float(df["transfer_efficiency_sem_pure_oxy"][df["depth"] == index].iloc[0]),
         ]
         for key, df in vary_quiescent.groupby("eddy_quiescent")
     ]
@@ -105,18 +66,12 @@ te_500m_vary_surface = np.array(
         [
             float(key / eddy_unit),
             float(df["transfer_efficiency"][df["depth"] == index].iloc[0]),
+            float(df["transfer_efficiency_sem_pure_oxy"][df["depth"] == index].iloc[0]),
         ]
         for key, df in vary_surface.groupby("eddy_surface")
     ]
 )
 surf_low_lim, surf_up_lim = te_500m_vary_surface[0, 0], te_500m_vary_surface[-1, 0]
-
-# --- compute eddy distributions ---
-surf_xargs = np.logspace(np.log10(surf_low_lim), np.log10(surf_up_lim), 1000)
-surf_yargs = dist_surface(surf_xargs)
-
-quie_xargs = np.logspace(np.log10(quie_low_lim), np.log10(quie_up_lim), 1000)
-quie_yargs = dist_quiescent(quie_xargs)
 
 # --- prepare style ---
 FIGURE_WIDTH = 7 * (1.15)
@@ -129,108 +84,107 @@ TABLEAU = list(mcolors.TABLEAU_COLORS)
 plt.style.use(STYLE_FILE)
 
 # --- make plot ---
-fig = plt.figure(
+fig, axes = plt.subplots(
+    ncols=2,
     figsize=(FIGURE_WIDTH, FIGURE_HEIGHT),
+    sharey=True,
+    gridspec_kw={"hspace": 0, "wspace": 0},
     # constrained_layout=True,
 )
 
-# ------------- linear axis plot ---------------
+# ------------- surface ---------------
 
-plt.plot(
+axes[0].plot(
     te_500m_vary_surface[:, 0],
     te_500m_vary_surface[:, 1],
     c=TABLEAU[0],
-    zorder=99,
+    zorder=0,
     lw=1.5,
     label=r"transfer efficiency from oxygen",
 )
 
-plt.plot(
-    surf_xargs,
-    surf_yargs * surf_norm,
-    color=TABLEAU[3],
-    lw=1,
-    label=r"distribution from results of Pelland et al. 2017"
-)
-plt.fill_between(
-    surf_xargs,
-    surf_yargs * surf_norm,
-    0,
-    color=TABLEAU[3],
+axes[0].fill_between(
+    te_500m_vary_surface[:, 0],
+    te_500m_vary_surface[:, 1] + te_500m_vary_surface[:, 2],
+    te_500m_vary_surface[:, 1] - te_500m_vary_surface[:, 2],
+    color=TABLEAU[0],
     alpha=0.6,
     zorder=0,
-    # ls="--",
-    # lw=1,
+    lw=1,
+    ls="--",
+    label=r"uncertainty in oxygen derivative",
 )
 
-secax = plt.gca().secondary_yaxis("right", functions=(surf_f_inv, surf_f_1), color=TABLEAU[3])
-secax.set_ylabel(r"PDF of $K_\mathrm{surface}$ [1 / $\log(K_\mathrm{surface})$]")
-plt.gca().spines['right'].set_color(TABLEAU[3])
-
-# ------------- legends and labels ---------------
-plt.ylabel(r"transfer efficiency $t$ [1]")
-plt.ylim(0, 1.1)
-plt.legend(loc=(0.01, 0.8), labelspacing=0.5)
-
-plt.xlim(surf_low_lim, surf_up_lim)
-plt.xscale("log")
-plt.xlabel(r"surface eddy diffusion $K_\mathrm{surface}$ [$\mathrm{m}^2$/s]")
-
-# ------------- save ---------------
-to_save = OUTPUT_FILE_LOC / f"vary_surface_eddy.pdf"
-plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
-
-plt.close()
-
-
-# --- make plot ---
-fig = plt.figure(
-    figsize=(FIGURE_WIDTH, FIGURE_HEIGHT),
-    # constrained_layout=True,
+axes[0].legend(
+    loc=(0.01, 0.8), labelspacing=0.5, frameon=True, framealpha=0.9, edgecolor="none"
 )
 
-# ------------- linear axis plot ---------------
+axes[0].vlines(eddy_surface / eddy_unit, -1, 2, colors="k", ls="--", lw=1)
+axes[0].text(
+    eddy_surface / eddy_unit * 0.25,
+    0.05,
+    rf"$K_\mathrm{{surface}}={float(eddy_surface / eddy_unit) * 1e3:.2f}\times10^{{-3}}$ $\textrm{{m}}^2/\textrm{{s}}$",
+)
 
-plt.plot(
+# ------------- quiescent ---------------
+
+axes[1].plot(
     te_500m_vary_quiescent[:, 0],
     te_500m_vary_quiescent[:, 1],
-    c=TABLEAU[0],
-    zorder=99,
+    c=TABLEAU[1],
+    zorder=0,
     lw=1.5,
     label=r"transfer efficiency from oxygen",
 )
 
-plt.plot(
-    quie_xargs,
-    quie_yargs * quie_norm,
-    color=TABLEAU[3],
-    lw=1,
-    label=r"distribution from results of Waterhouse et al. 2014"
-)
-plt.fill_between(
-    quie_xargs,
-    quie_yargs * quie_norm,
-    0,
-    color=TABLEAU[3],
+axes[1].fill_between(
+    te_500m_vary_quiescent[:, 0],
+    te_500m_vary_quiescent[:, 1] + te_500m_vary_quiescent[:, 2],
+    te_500m_vary_quiescent[:, 1] - te_500m_vary_quiescent[:, 2],
+    color=TABLEAU[1],
     alpha=0.6,
     zorder=0,
-    # ls="--",
-    # lw=1,
+    lw=1,
+    ls="--",
+    label=r"uncertainty of oxygen derivative",
 )
 
-secax = plt.gca().secondary_yaxis("right", functions=(quie_f_inv, quie_f_1), color=TABLEAU[3])
-secax.set_ylabel(r"PDF of $K_\mathrm{deep}$ [1 / $\log(K_\mathrm{deep})$]")
-plt.gca().spines['right'].set_color(TABLEAU[3])
+axes[1].vlines(eddy_quiescent / eddy_unit, -1, 2, colors="k", ls="--", lw=1)
+
+axes[1].legend(
+    loc=(0.01, 0.8), labelspacing=0.5, frameon=True, framealpha=0.9, edgecolor="none"
+)
+axes[1].text(
+    eddy_quiescent / eddy_unit * 0.185,
+    0.05,
+    rf"$K_\mathrm{{deep}}={float(eddy_quiescent / eddy_unit) * 1e5:.1f}\times10^{{-5}}$ $\textrm{{m}}^2/\textrm{{s}}$",
+)
 
 # ------------- legends and labels ---------------
-plt.ylabel(r"transfer efficiency $t$ [1]")
-plt.ylim(0, 1.1)
-plt.legend(loc=(0.01, 0.91), labelspacing=0.5, ncol=2)
 
-plt.xlim(quie_low_lim, quie_up_lim)
-plt.xscale("log")
-plt.xlabel(r"quiescent eddy diffusion $K_\mathrm{deep}$ [$\mathrm{m}^2$/s]")
+custom_ticks_surf = [2e-4, 5e-4, 1e-3, 2e-3]
+custom_labels_surf = [r"$0.2$", r"$0.5$", r"$1$", r"$2$"]
+
+custom_ticks_quie = [5e-6, 1e-5, 2e-5, 5e-5]
+custom_labels_quie = [r"$0.5$", r"$1$", r"$2$", r"$5$"]
+
+axes[0].set_ylabel(r"transfer efficiency at $500$ m $t_{\mathrm{500}}$ [1]")
+axes[0].set_ylim(0, 1.0)
+
+axes[0].set_xlim(surf_low_lim, surf_up_lim)
+axes[0].set_xscale("log")
+axes[0].set_xlabel(
+    r"surface eddy diffusion $K_\mathrm{surface}$ [$10^{-3}\;\mathrm{m}^2$/s]"
+)
+axes[0].set_xticks(custom_ticks_surf, labels=custom_labels_surf)
+
+axes[1].set_xlim(quie_low_lim, quie_up_lim)
+axes[1].set_xscale("log")
+axes[1].set_xlabel(
+    r"quiescent eddy diffusion $K_\mathrm{deep}$ [$10^{-5}\;\mathrm{m}^2$/s]"
+)
+axes[1].set_xticks(custom_ticks_quie, labels=custom_labels_quie)
 
 # ------------- save ---------------
-to_save = OUTPUT_FILE_LOC / f"vary_quiescent_eddy.pdf"
+to_save = OUTPUT_FILE_LOC / f"vary_eddy.pdf"
 plt.savefig(to_save, bbox_inches="tight", pad_inches=0.05)
