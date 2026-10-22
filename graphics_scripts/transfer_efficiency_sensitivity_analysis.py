@@ -41,6 +41,8 @@ eddy_quiescent = from_constants("eddy_quiescent")
 eddy_quiescent_sem = from_constants("eddy_quiescent_sem")
 eddy_attenuation = from_constants("eddy_attenuation")
 
+sigma_1_to_95CI = 1.96
+
 
 # --- import sensitivity analysis ---
 vary_surface = _pint_csv.pint_pandas_from_csv(SENSITIVITY_ANALYSIS_SURFACE)
@@ -83,12 +85,42 @@ TABLEAU = list(mcolors.TABLEAU_COLORS)
 
 plt.style.use(STYLE_FILE)
 
+def make_handle(ax, eddy_value, eddy_sem, height = 0.05, handle = 0.02 ):
+    
+    ax.plot(
+        [
+            (eddy_value - eddy_sem) / eddy_unit,
+            (eddy_value + eddy_sem) / eddy_unit,
+        ],
+        [height, height],
+        c="k",
+        lw=1,
+    )
+    ax.plot(
+        [
+            (eddy_value - eddy_sem) / eddy_unit,
+            (eddy_value - eddy_sem) / eddy_unit,
+        ],
+        [height - handle, height + handle],
+        c="k",
+        lw=1,
+    )
+    ax.plot(
+        [
+            (eddy_value + eddy_sem) / eddy_unit,
+            (eddy_value + eddy_sem) / eddy_unit,
+        ],
+        [height - handle, height + handle],
+        c="k",
+        lw=1,
+    )
+
 # --- make plot ---
 fig, axes = plt.subplots(
     ncols=2,
     figsize=(FIGURE_WIDTH, FIGURE_HEIGHT),
     sharey=True,
-    gridspec_kw={"hspace": 0, "wspace": 0},
+    gridspec_kw={"hspace": 0, "wspace": 0.1},
     # constrained_layout=True,
 )
 
@@ -96,69 +128,91 @@ fig, axes = plt.subplots(
 
 axes[0].plot(
     te_500m_vary_surface[:, 0],
-    te_500m_vary_surface[:, 1],
+    100 * te_500m_vary_surface[:, 1],
     c=TABLEAU[0],
     zorder=0,
     lw=1.5,
-    label=r"transfer efficiency from oxygen",
+    label=r"oxygen model",
 )
 
 axes[0].fill_between(
     te_500m_vary_surface[:, 0],
-    te_500m_vary_surface[:, 1] + te_500m_vary_surface[:, 2],
-    te_500m_vary_surface[:, 1] - te_500m_vary_surface[:, 2],
+    100 * (te_500m_vary_surface[:, 1] + te_500m_vary_surface[:, 2] * sigma_1_to_95CI),
+    100 * (te_500m_vary_surface[:, 1] - te_500m_vary_surface[:, 2] * sigma_1_to_95CI),
     color=TABLEAU[0],
     alpha=0.6,
     zorder=0,
-    lw=1,
-    ls="--",
-    label=r"uncertainty in oxygen derivative",
+    lw=0,
+    label=r"95 CI from model",
 )
+
+axes[0].hlines(
+    100 * te_500m_vary_surface[te_500m_vary_surface[:, 0] == eddy_surface / eddy_unit, 1],
+    -1,
+    2,
+    colors="k",
+    ls="--",
+    lw=1,
+)
+
+make_handle(axes[0], eddy_surface, eddy_surface_sem, height=5, handle=2)
 
 axes[0].legend(
     loc=(0.01, 0.8), labelspacing=0.5, frameon=True, framealpha=0.9, edgecolor="none"
 )
 
-axes[0].vlines(eddy_surface / eddy_unit, -1, 2, colors="k", ls="--", lw=1)
-axes[0].text(
-    eddy_surface / eddy_unit * 0.25,
-    0.05,
-    rf"$K_\mathrm{{surface}}={float(eddy_surface / eddy_unit) * 1e3:.2f}\times10^{{-3}}$ $\textrm{{m}}^2/\textrm{{s}}$",
-)
+axes[0].vlines(eddy_surface / eddy_unit, -1, 200, colors="k", ls="--", lw=1)
+# axes[0].text(
+#     eddy_surface / eddy_unit * 0.25,
+#     0.05,
+#     rf"$K_\mathrm{{surface}}={float(eddy_surface / eddy_unit) * 1e3:.2f}\times10^{{-3}}$ $\textrm{{m}}^2/\textrm{{s}}$",
+# )
 
 # ------------- quiescent ---------------
 
 axes[1].plot(
     te_500m_vary_quiescent[:, 0],
-    te_500m_vary_quiescent[:, 1],
-    c=TABLEAU[1],
+    100 * te_500m_vary_quiescent[:, 1],
+    c=TABLEAU[0],
     zorder=0,
     lw=1.5,
-    label=r"transfer efficiency from oxygen",
+    label=r"oxygen model",
 )
 
 axes[1].fill_between(
     te_500m_vary_quiescent[:, 0],
-    te_500m_vary_quiescent[:, 1] + te_500m_vary_quiescent[:, 2],
-    te_500m_vary_quiescent[:, 1] - te_500m_vary_quiescent[:, 2],
-    color=TABLEAU[1],
+    100 * (te_500m_vary_quiescent[:, 1] + te_500m_vary_quiescent[:, 2] * sigma_1_to_95CI),
+    100 * (te_500m_vary_quiescent[:, 1] - te_500m_vary_quiescent[:, 2] * sigma_1_to_95CI),
+    color=TABLEAU[0],
     alpha=0.6,
     zorder=0,
-    lw=1,
-    ls="--",
-    label=r"uncertainty of oxygen derivative",
+    lw=0,
+    # ls="",
+    label=r"95 CI from model",
 )
 
-axes[1].vlines(eddy_quiescent / eddy_unit, -1, 2, colors="k", ls="--", lw=1)
+make_handle(axes[1], eddy_quiescent, eddy_quiescent_sem, height=5, handle=2)
+
+axes[1].hlines(
+    100 * te_500m_vary_quiescent[
+        te_500m_vary_quiescent[:, 0] == eddy_quiescent / eddy_unit, 1
+    ],
+    -1,
+    2,
+    colors="k",
+    ls="--",
+    lw=1,
+)
+axes[1].vlines(eddy_quiescent / eddy_unit, 1e-6, 200, colors="k", ls="--", lw=1)
 
 axes[1].legend(
-    loc=(0.01, 0.8), labelspacing=0.5, frameon=True, framealpha=0.9, edgecolor="none"
+    loc=(0.5, 0.8), labelspacing=0.5, frameon=True, framealpha=0.9, edgecolor="none"
 )
-axes[1].text(
-    eddy_quiescent / eddy_unit * 0.185,
-    0.05,
-    rf"$K_\mathrm{{deep}}={float(eddy_quiescent / eddy_unit) * 1e5:.1f}\times10^{{-5}}$ $\textrm{{m}}^2/\textrm{{s}}$",
-)
+# axes[1].text(
+#     eddy_quiescent / eddy_unit * 0.185,
+#     0.05,
+#     rf"$K_\mathrm{{deep}}={float(eddy_quiescent / eddy_unit) * 1e5:.1f}\times10^{{-5}}$ $\textrm{{m}}^2/\textrm{{s}}$",
+# )
 
 # ------------- legends and labels ---------------
 
@@ -168,20 +222,23 @@ custom_labels_surf = [r"$0.2$", r"$0.5$", r"$1$", r"$2$"]
 custom_ticks_quie = [5e-6, 1e-5, 2e-5, 5e-5]
 custom_labels_quie = [r"$0.5$", r"$1$", r"$2$", r"$5$"]
 
-axes[0].set_ylabel(r"transfer efficiency at $500$ m $t_{\mathrm{500}}$ [1]")
-axes[0].set_ylim(0, 1.0)
+axes[0].set_ylabel(r"$\mathrm{TE}$ at $500$ m  [1]")
+axes[0].set_ylim(0, 100)
 
 axes[0].set_xlim(surf_low_lim, surf_up_lim)
 axes[0].set_xscale("log")
 axes[0].set_xlabel(
-    r"surface eddy diffusion $K_\mathrm{surface}$ [$10^{-3}\;\mathrm{m}^2$/s]"
+    r"$K_\mathrm{surface}$ [$10^{-3}\;\mathrm{m}^2$/s]"
 )
 axes[0].set_xticks(custom_ticks_surf, labels=custom_labels_surf)
+
+axes[1].set_ylabel(r"$\mathrm{TE}_{\mathrm{500}}$ at $500$ m [1]")
+axes[1].set_ylim(0, 100)
 
 axes[1].set_xlim(quie_low_lim, quie_up_lim)
 axes[1].set_xscale("log")
 axes[1].set_xlabel(
-    r"quiescent eddy diffusion $K_\mathrm{deep}$ [$10^{-5}\;\mathrm{m}^2$/s]"
+    r"$K_\mathrm{deep}$ [$10^{-5}\;\mathrm{m}^2$/s]"
 )
 axes[1].set_xticks(custom_ticks_quie, labels=custom_labels_quie)
 
