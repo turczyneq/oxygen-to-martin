@@ -96,8 +96,8 @@ plt.scatter(
 )
 
 plt.scatter(
-    [-1],
-    [-1],
+    [-100],
+    [-100],
     label="argo floats results",
     edgecolors="none",
 )

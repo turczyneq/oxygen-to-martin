@@ -4,6 +4,7 @@ import json
 import pint
 import pandas as pd
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 import statsmodels.api as sm
@@ -14,13 +15,7 @@ import tqdm
 
 HERE = Path(__file__).resolve().parent.parent
 
-INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_aloha.csv"
 INPUT_FILE_ARGO_PAPA = HERE / "data" / "argo_papa.csv"
-INPUT_FILE_ARGO_PAPSO = HERE / "data" / "argo_papso.csv"
-
-INPUT_FILE_SEDIMENT_PAPA = HERE / "data" / "poc_flux_estapa_2020.csv"
-INPUT_FILE_SEDIMENT_PAPSO = HERE / "data" / "poc_flux_giering_2014.csv"
-INPUT_FILE_SEDIMENT_LONG = HERE / "raw_data" / "poc_flux_long.csv"
 
 INPUT_FILE_CONSTANTS = HERE / "physical_values.json"
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
@@ -28,14 +23,13 @@ STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 OUTPUT_FILE_LOC = HERE / "graphics"
 
 STATIONS = {
-    "aloha": INPUT_FILE_ARGO_ALOHA,
     "papa": INPUT_FILE_ARGO_PAPA,
-    "papso": INPUT_FILE_ARGO_PAPSO,
 }
 DEPTH_BIN_SIZE_SHALLOW = 30
 DEPTH_BIN_SIZE_DEEP = 200
 DEPTH_BIN_TYPE_SWITCH = 900
 MAXIMAL_DEPTH = 2000
+HORIZONTAL_NORM = 100e3
 
 BIN_LIST = [
     n * DEPTH_BIN_SIZE_SHALLOW
@@ -54,6 +48,7 @@ BIN_LIST_HORIZONTAL = np.array(
     [n * DEPTH_BIN_SIZE_DEEP for n in range(MAXIMAL_DEPTH // DEPTH_BIN_SIZE_DEEP)]
 )
 BIN_LIST_LOG = np.logspace(np.log10(10), np.log10(MAXIMAL_DEPTH), 20)
+
 
 
 # =========================
@@ -119,16 +114,8 @@ def _prepare_data(df, bin_list=BIN_LIST):
 
     mean_floats = _float_averaging(df_fixed)
 
-    north_norm = (
-        df_fixed["northings_wrt_station"].pint.m.max()
-        - df_fixed["northings_wrt_station"].pint.m.min()
-        + 1e-5
-    )
-    east_norm = (
-        df_fixed["eastings_wrt_station"].pint.m.max()
-        - df_fixed["eastings_wrt_station"].pint.m.min()
-        + 1e-5
-    )
+    north_norm = HORIZONTAL_NORM
+    east_norm = HORIZONTAL_NORM
 
     return df_fixed, {
         "bin_list": bin_list,
@@ -165,7 +152,7 @@ def create_value_matrix(
     df,
     info_dict,
     adjust_seasonality=True,
-    adjust_float_id=False,
+    adjust_float_id=True,
     adjust_horizontal=True,
 ):
 
@@ -700,7 +687,7 @@ if __name__ == "__main__":
     papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
     papa_df, info_dict = _prepare_data(papa_df_raw)
 
-    adjustments = {"adjust_horizontal": False}
+    adjustments = {}
     units_dict = {
         "oxygen": papa_df_raw["oxygen"].pint.units,
         "depth": papa_df_raw["depth"].pint.units,
@@ -721,3 +708,7 @@ if __name__ == "__main__":
     get_average_series(papa_oxygen, X, info_dict, zargs_small, **adjustments)
 
     flux = compute_flux(papa_oxygen, X, info_dict, units_dict, **adjustments)
+    
+    plt.figure()
+    plt.matshow(X.corr())
+    plt.show()
