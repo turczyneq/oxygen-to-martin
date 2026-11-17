@@ -221,7 +221,7 @@ authors = [
     axes[0].scatter(
         [-1],
         [-1],
-        label="authors " + author,
+        label=author,
         c="0.7",
         s=25,
         marker=AUTHOR_SYMBOL[author],
@@ -236,7 +236,7 @@ for n, year_bin in enumerate(year_split.keys()):
         axes[0].scatter(
             [-1],
             [-1],
-            label="years " + label,
+            label=label,
             c=TABLEAU[n],
             marker="o",
             s=25,
@@ -246,8 +246,8 @@ for n, year_bin in enumerate(year_split.keys()):
 # ------------- legends and labels ---------------
 axes[0].set_ylabel(r"poc flux $j_\textrm{POC}$ [mmol/$\textrm{m}^2$ day]")
 axes[0].set_ylim(0, 8)
-leg1 = axes[0].legend(loc=(0.33, 0.7), ncol=2, handles=authors)
-leg2 = axes[0].legend(loc=(0.618, 0.41), handles=years + [oxy])
+leg1 = axes[0].legend(loc=(0.434, 0.7), ncol=2, handles=authors)
+leg2 = axes[0].legend(loc=(0.648, 0.41), handles=years + [oxy])
 axes[0].add_artist(leg1)
 axes[0].add_artist(leg2)
 axes[0].set_xlabel("depth [m]")
@@ -310,7 +310,7 @@ authors = [
     axes[1].scatter(
         [-1],
         [-1],
-        label="authors " + author,
+        label=author,
         c="0.7",
         s=25,
         marker=AUTHOR_SYMBOL[author],
@@ -325,7 +325,7 @@ for n, year_bin in enumerate(year_split.keys()):
         axes[1].scatter(
             [-1],
             [-1],
-            label="years " + label,
+            label=label,
             c=TABLEAU[n],
             marker="o",
             s=25,
