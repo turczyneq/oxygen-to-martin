@@ -207,7 +207,7 @@ for year_bin, poc in year_split.items():
     n += 1
 
 # ------------- legends and labels ---------------
-plt.ylabel(r"transfer efficiency $t$ [1]")
+plt.ylabel(r"transfer efficiency $\textrm{TE}$ [1]")
 plt.ylim(0, 1.1)
 plt.legend(loc=(0.618, 0.6), labelspacing=0.5)
 
