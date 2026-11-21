@@ -52,7 +52,7 @@ for key, df in TIME_RESULTS.items():
         df["oxygen"].pint.to("mmol/m^3").pint.m,
         c=TABLEAU[1 + n],
         lw=1,
-        label=f"oxygen during {to_label}",
+        label=f"oxygen in {to_label}",
     )
     n += 1
 
@@ -98,11 +98,11 @@ plt.scatter(
 plt.scatter(
     [-100],
     [-100],
-    label="argo floats results",
+    label="ARGO floats measurements",
     edgecolors="none",
 )
 
-plt.legend(loc=(0.66, 0.46))
+plt.legend(loc=(0.6, 0.46))
 
 plt.xlim(0, 2000)
 plt.ylim(0, 340)

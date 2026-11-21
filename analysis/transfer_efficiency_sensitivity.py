@@ -54,7 +54,7 @@ units_dict = {
 
 papa_oxygen, X = oxy.make_fit(papa_df, info_dict)
 
-surface_list = np.logspace(np.log10(2e-4), np.log10(3e-3), 10)
+surface_list = np.logspace(np.log10(2e-4), np.log10(3e-3), 40)
 ii = np.searchsorted(surface_list, float(eddy_surface / eddy_unit))
 surface_list = np.insert(surface_list, ii, float(eddy_surface / eddy_unit))
 
@@ -80,7 +80,7 @@ test_surface_diffusivity["eddy_surface"] = test_surface_diffusivity[
 ].astype(f"pint[m^2/s]")
 
 
-deep_list = np.logspace(np.log10(2e-6), np.log10(8e-5), 10)
+deep_list = np.logspace(np.log10(2e-6), np.log10(8e-5), 40)
 ii = np.searchsorted(deep_list, float(eddy_quiescent / eddy_unit))
 deep_list = np.insert(deep_list, ii, float(eddy_quiescent / eddy_unit))
 

@@ -381,6 +381,7 @@ def plot_sensitivity(
 
     ax.set_xlabel(xlabel)
     ax.set_xticks(xticks, labels=xticklabels)
+    ax.minorticks_off()
 
 
 # ============================================================
@@ -443,8 +444,9 @@ axes[0].legend(
 quie_low_lim = te_500m_vary_quiescent[0, 0]
 quie_up_lim = te_500m_vary_quiescent[-1, 0]
 
-custom_ticks_quie = [5e-6, 1e-5, 2e-5, 5e-5]
+custom_ticks_quie = [2e-6, 5e-6, 1e-5, 2e-5, 5e-5]
 custom_labels_quie = [
+    r"$0.2$",
     r"$0.5$",
     r"$1$",
     r"$2$",

@@ -153,7 +153,7 @@ def create_value_matrix(
     info_dict,
     adjust_seasonality=True,
     adjust_float_id=True,
-    adjust_horizontal=True,
+    adjust_horizontal=False,
 ):
 
     depth_bins = info_dict["bin_list"]

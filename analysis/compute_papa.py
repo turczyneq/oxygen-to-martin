@@ -10,9 +10,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent.parent
 
-INPUT_FILE_ARGO_ALOHA = HERE / "data" / "argo_aloha.csv"
 INPUT_FILE_ARGO_PAPA = HERE / "data" / "argo_papa.csv"
-INPUT_FILE_ARGO_PAPSO = HERE / "data" / "argo_papso.csv"
 
 INPUT_FILE_CONSTANTS = HERE / "physical_values.json"
 STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
@@ -21,12 +19,7 @@ OUTPUT_FILE_LOC = HERE / "analysis" / "results"
 AVERAGE_OXYGEN_OUTPUT = OUTPUT_FILE_LOC / "average_days_argo.csv"
 CARBON_FLUX_OUTPUT = OUTPUT_FILE_LOC / f"carbon_flux_argo.csv"
 SEAZONALITY_OUTPUT = OUTPUT_FILE_LOC / f"log_seazonality_argo.csv"
-
-STATIONS = {
-    "aloha": INPUT_FILE_ARGO_ALOHA,
-    "papa": INPUT_FILE_ARGO_PAPA,
-    "papso": INPUT_FILE_ARGO_PAPSO,
-}
+SEAZONAL_PREDICTION = OUTPUT_FILE_LOC / "seazonal_prediction.csv"
 
 # =========================
 # Physical quantities
@@ -56,7 +49,7 @@ eddy_attenuation = from_constants("eddy_attenuation")
 
 times = {"jan": 0.0, "apr": 365 / 4, "jul": 365 / 2, "oct": 365 * (3 / 4)}
 
-papa_df_raw = pint_csv.pint_pandas_from_csv(STATIONS["papa"])
+papa_df_raw = pint_csv.pint_pandas_from_csv(INPUT_FILE_ARGO_PAPA)
 papa_df, info_dict = oxy._prepare_data(papa_df_raw)
 
 units_dict = {
@@ -70,6 +63,7 @@ zargs = np.linspace(0, 2000, 1500)
 zargs_small = np.linspace(0, 2000, 500)
 zargs_boot = np.logspace(np.log10(10), np.log10(2000), 300)
 targs = np.linspace(0, 365, 365)
+z_depths = np.array([15, 75, 225, 500])
 
 # different_times = {}
 # for key, t in times.items():
@@ -80,6 +74,9 @@ targs = np.linspace(0, 365, 365)
 
 # seazonality = oxy.bootstrap_seasonality(papa_df_raw, zargs_boot)
 
+sezonal_prediction = oxy.get_depth_series_exponentiated(papa_oxygen, X, info_dict, targs, z_depths)
+sezonal_prediction = oxy.assign_units(sezonal_prediction, units_dict)
+
 average_depth = oxy.get_average_series(papa_oxygen, X, info_dict, zargs_small)
 average_depth = oxy.assign_units(average_depth, units_dict)
 
@@ -89,6 +86,7 @@ carbon_flux = oxy.compute_flux(papa_oxygen, X, info_dict, units_dict)
 #     to_save = OUTPUT_FILE_LOC / f"{key}_argo.csv"
 #     pint_csv.pint_pandas_to_csv(data, to_save, index=False)
 
+pint_csv.pint_pandas_to_csv(sezonal_prediction, SEAZONAL_PREDICTION, index=False)
 pint_csv.pint_pandas_to_csv(average_depth, AVERAGE_OXYGEN_OUTPUT, index=False)
 pint_csv.pint_pandas_to_csv(carbon_flux, CARBON_FLUX_OUTPUT, index=False)
 # pint_csv.pint_pandas_to_csv(seazonality, SEAZONALITY_OUTPUT, index=False)
