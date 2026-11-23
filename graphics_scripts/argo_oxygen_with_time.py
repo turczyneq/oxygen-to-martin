@@ -44,65 +44,35 @@ STYLE_FILE = HERE / "styles" / "oxygen.mplstyle"
 TABLEAU = list(mcolors.TABLEAU_COLORS)
 TABLEAU20 = mpl.colormaps["tab20"].colors
 
-FIGURE_WIDTH = 6 * (1.15)
-FIGURE_HEIGHT = 2.5 * (1.15)
-
 plt.style.use(STYLE_FILE)
 plt.rcParams.update({"lines.marker": ""})
 
-# --- make figure ---
+FIGURE_WIDTH = 7
+FIGURE_HEIGHT = 3
 fig, axes = plt.subplots(
-    # 1,
-    # 2,
+    ncols=2,
+    nrows=1,
     figsize=(FIGURE_WIDTH, FIGURE_HEIGHT),
-    # width_ratios=(2, 1),
+    constrained_layout=True,
+    width_ratios=(2, 1),
+    sharey=True,
 )
 
-# n = 0
-# for key, df in TIME_RESULTS.items():
+ax_main, ax_extra = axes
 
-#     to_label = label_list[key]
-
-#     axes.plot(
-#         df["depth"].pint.m,
-#         df["oxygen"].pint.to("mmol/m^3").pint.m,
-#         c=TABLEAU[1 + n],
-#         lw=1,
-#         label=f"oxygen in {to_label}",
-#     )
-#     n += 1
-
-(pred_leg,) = axes.plot(
+(pred_leg,) = ax_main.plot(
     AVERAGE_OXYGEN["depth"].pint.m,
     AVERAGE_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m,
     c="k",
-    label=f"average over time",
+    label=f"deseasoned model",
     lw=1,
     zorder=99,
 )
 
-# axes.plot(
-#     AVERAGE_OXYGEN["depth"].pint.m,
-#     AVERAGE_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m
-#     - AVERAGE_OXYGEN["oxygen_se"].pint.to("mmol/m^3").pint.m,
-#     c="k",
-#     label=f"uncertainty of average",
-#     lw=0.5,
-#     ls="--",
-#     zorder=99,
-# )
+# small_points_color = TABLEAU[0]
+small_points_color = "#444"
 
-# axes.plot(
-#     AVERAGE_OXYGEN["depth"].pint.m,
-#     AVERAGE_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m
-#     + AVERAGE_OXYGEN["oxygen_se"].pint.to("mmol/m^3").pint.m,
-#     c="k",
-#     lw=0.5,
-#     ls="--",
-#     zorder=99,
-# )
-
-axes.scatter(
+ax_main.scatter(
     ARGO_OXYGEN["depth"].pint.m,
     ARGO_OXYGEN["oxygen"].pint.to("mmol/m^3").pint.m,
     alpha=0.05,
@@ -110,52 +80,56 @@ axes.scatter(
     edgecolors="none",
     rasterized=True,
     zorder=0,
-    c=TABLEAU[0],
+    c=small_points_color,
 )
 
-argo_leg = axes.scatter(
-    [],
-    [],
-    label="ARGO floats measurements",
-    edgecolors="none",
+argo_leg = ax_main.scatter(
+    [], [], label="measured", edgecolors="none", c=small_points_color
 )
 
-axes.legend(loc=(0.0, 0.0), handlelength=1.0, handles=(pred_leg, argo_leg))
+ax_main.legend(
+    loc="upper right",
+    handlelength=1.0,
+    handles=(pred_leg, argo_leg),
+)
 
-axes.set_xlim(0, 1000)
-axes.set_ylim(0, 340)
-# axes.set_yscale("log")
-# axes.set_gca().invert_yaxis()
+ax_main.set_xlim(0, 1000)
+ax_main.set_ylim(0, 340)
 
-axes.set_ylabel(r"oxygen $\textrm{O}_2$ [$\textrm{mmol\,O}_2/\textrm{m}^3$]")
-axes.set_xlabel(r"depth $z$ [$\textrm{m}$]")
+ax_main.set_ylabel(r"oxygen concentration [$\textrm{mmol\,O}_2/\textrm{m}^3$]")
+ax_main.set_xlabel(r"depth [$\textrm{m}$]")
 
-ax_ins = axes.inset_axes([0.45, 0.35, 0.4, 0.65])
-
-width = 5
+width = 5  # meters
 ARGO_OXYGEN["date"] = pd.to_datetime(ARGO_OXYGEN["date"], format="mixed")
 ARGO_OXYGEN["day_of_year"] = ARGO_OXYGEN["date"].dt.dayofyear.astype("pint[day]")
 
-argo_leg = ()
-pred_leg = ()
-n = 0
-for sel_depth in [15, 75, 225, 500]:
+for n, sel_depth in enumerate([20, 80, 140, 300, 500]):
 
     avg_mask = (AVERAGE_OXYGEN["depth"].pint.m < sel_depth + width) & (
         sel_depth - width < AVERAGE_OXYGEN["depth"].pint.m
     )
-
     avg_oxy = AVERAGE_OXYGEN["oxygen"][avg_mask].pint.m.mean()
-
     mask = (ARGO_OXYGEN["depth"].pint.m < sel_depth + width) & (
         sel_depth - width < ARGO_OXYGEN["depth"].pint.m
     )
     plot_df = ARGO_OXYGEN[mask]
-    ax_ins.scatter(
+
+    ax_extra.scatter(
         plot_df["day_of_year"].pint.m,
         plot_df["oxygen"].pint.to("mmol/m^3").pint.m,
         alpha=0.4,
         s=2,
+        edgecolors="none",
+        rasterized=True,
+        color=TABLEAU20[2 * n + 1],
+        zorder=20 - 2 * n,
+    )
+
+    ax_main.scatter(
+        plot_df["depth"].pint.m,
+        plot_df["oxygen"].pint.to("mmol/m^3").pint.m,
+        alpha=0.4,
+        s=1,
         edgecolors="none",
         rasterized=True,
         color=TABLEAU20[2 * n + 1],
@@ -175,65 +149,32 @@ for sel_depth in [15, 75, 225, 500]:
 
     time_series = time_series_depth(np.linspace(0, 365, 365))
 
-    ax_ins.plot(
+    ax_extra.plot(
         np.linspace(0, 365, 365),
         time_series * 1e-3,
         lw=1,
         color=TABLEAU20[2 * n],
-        zorder=21 - 2 * n,
+        zorder=21,
     )
 
-    argo_leg += (
-        ax_ins.scatter(
-            [],
-            [],
-            s=2,
-            edgecolors="none",
-            color=TABLEAU20[2 * n + 1],
-            label=rf"$z={sel_depth}$ m",
-        ),
-    )
+# ax_extra.set_xlim(0, 365)
+# ax_extra.set_xlabel(r"day of year $t$ [$\textrm{day}$]")
 
-    pred_leg += (
-        (
-            ax_ins.plot(
-                [],
-                [],
-                lw=1,
-                color=TABLEAU20[2 * n],
-                zorder=21 - 2 * n,
-                label=rf"$z={sel_depth}$ m",
-            )
-        )[0],
-    )
 
-    n += 1
+month_boundaries = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365]
+month_centres = [(month_boundaries[i] + month_boundaries[i + 1]) / 2 for i in range(12)]
+month_labels = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
+ax_extra.set_xlim(0, 365)
+ax_extra.set_xticks(month_boundaries)
+ax_extra.set_xticklabels([])
 
-leg_1 = ax_ins.legend(loc=(1.0, 0.45), handles=argo_leg, handlelength=0.8)
-leg_2 = ax_ins.legend(loc=(1.0, -0.05), handles=pred_leg, handlelength=0.8)
+# Labels at month centres
+ax_extra.set_xticks(month_centres, minor=True)
+ax_extra.set_xticklabels(month_labels, minor=True)
 
-ax_ins.text(
-    1.01,
-    0.88,
-    r"ARGO $\textrm{O}_2$ at",
-    transform=ax_ins.transAxes,
-)
-ax_ins.text(
-    1.01,
-    0.38,
-    "prediction at",
-    transform=ax_ins.transAxes,
-)
-
-ax_ins.add_artist(leg_1)
-ax_ins.add_artist(leg_2)
-
-ax_ins.set_xlim(0, 365)
-# ax_ins.set_ylim(250, 330)
-# ax_ins.set_yscale("log")
-# ax_ins.set_gca().invert_yaxis()
-
-ax_ins.set_ylabel(r"oxygen $\textrm{O}_2$ [$\textrm{mmol\,O}_2/\textrm{m}^3$]")
-ax_ins.set_xlabel(r"day of year $t$ [$\textrm{day}$]")
+ax_extra.tick_params(axis="x", which="major", length=5)
+ax_extra.tick_params(axis="x", which="minor", length=0, pad=5)
 
 plt.savefig(TO_SAVE, bbox_inches="tight", pad_inches=0.05, dpi=700)
+
+plt.show()
