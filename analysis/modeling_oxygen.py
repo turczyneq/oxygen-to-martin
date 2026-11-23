@@ -337,12 +337,7 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 
     prediction["oxygen"] = np.exp(prediction["mean"])
 
-    # compute sem (hopefully TODO discuss this)
-
     cov = model.cov_params()
-    prediction["oxygen_var"] = (to_predict @ cov * to_predict).sum(axis=1) * prediction[
-        "oxygen"
-    ] ** 2
 
     temp_to_var = to_predict.mul(prediction["oxygen"], axis=0)
     temp_to_var["depth"] = to_prediction_matrix["depth"]
