@@ -55,7 +55,8 @@ eddy_quiescent_sem = from_constants("eddy_quiescent_sem")
 
 eddy_attenuation = from_constants("eddy_attenuation")
 
-sigma_1_to_95CI = 1.96
+# sigma_1_to_95CI = 1.96
+sigma_1_to_95CI = 1
 
 
 # ============================================================
@@ -112,7 +113,7 @@ def extract_transfer_efficiency(df, parameter):
             [
                 float(key / eddy_unit),
                 float(depth_data["transfer_efficiency"].iloc[0]),
-                float(depth_data["transfer_efficiency_sem_pure_oxy"].iloc[0]),
+                float(depth_data["transfer_efficiency_se"].iloc[0]),
             ]
         )
 
@@ -441,12 +442,11 @@ axes[0].legend(
 # Quiescent diffusivity
 # ============================================================
 
-quie_low_lim = te_500m_vary_quiescent[0, 0]
+quie_low_lim = 0.3e-5
 quie_up_lim = te_500m_vary_quiescent[-1, 0]
 
-custom_ticks_quie = [2e-6, 5e-6, 1e-5, 2e-5, 5e-5]
+custom_ticks_quie = [5e-6, 1e-5, 2e-5, 5e-5]
 custom_labels_quie = [
-    r"$0.2$",
     r"$0.5$",
     r"$1$",
     r"$2$",

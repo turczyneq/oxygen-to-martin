@@ -168,17 +168,44 @@ fig, axes = plt.subplots(
 )
 
 # ------------- linear axis plot ---------------
-oxy = axes[0].errorbar(
+axes[0].errorbar(
     oxygen_estimated["depth"].pint.to("m").pint.m,
     oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
     yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
-    ls="--",
+    ls="",
     lw=1,
-    c="k",
+    c="#444",
     zorder=1,
-    capsize=5,
+    capsize=2.5,
     marker="o",
     markeredgecolor="k",
+    markerfacecolor="k",
+    ecolor="k",
+    elinewidth=1,
+)
+
+axes[0].plot(
+    oxygen_estimated["depth"].pint.to("m").pint.m,
+    oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+    lw=1,
+    c="#777",
+    zorder=0,
+)
+
+oxy = axes[0].errorbar(
+    [-10],
+    [1],
+    yerr=[1],
+    # ls="--",
+    lw=1,
+    c="#777",
+    zorder=1,
+    capsize=2.5,
+    marker="o",
+    markeredgecolor="k",
+    markerfacecolor="k",
+    ecolor="k",
+    elinewidth=1,
     label="oxygen method predictions",
 )
 
@@ -208,9 +235,10 @@ for year_bin, author_dict in year_split.items():
                 c=TABLEAU[n],
                 zorder=0,
                 ls="",
-                capsize=5,
+                capsize=2.5,
                 marker=AUTHOR_SYMBOL[author],
                 markersize=5,
+                elinewidth=1,
                 markeredgecolor="k",
             )
             m += 1
@@ -244,7 +272,7 @@ for n, year_bin in enumerate(year_split.keys()):
     ]
 
 # ------------- legends and labels ---------------
-axes[0].set_ylabel(r"poc flux $j_\textrm{POC}$ [mmol/$\textrm{m}^2$ day]")
+axes[0].set_ylabel(r"POC flux [mmol/$\textrm{m}^2$ day]")
 axes[0].set_ylim(0, 8)
 leg1 = axes[0].legend(loc=(0.434, 0.7), ncol=2, handles=authors)
 leg2 = axes[0].legend(loc=(0.648, 0.41), handles=years + [oxy])
@@ -253,21 +281,35 @@ axes[0].add_artist(leg2)
 axes[0].set_xlabel("depth [m]")
 
 secax = axes[0].secondary_yaxis("right", functions=(mol_to_g, g_to_mol))
-secax.set_ylabel(r"poc flux $j_\textrm{POC}$ [mg/$\textrm{m}^2$ day]")
+secax.set_ylabel(r"POC flux [mg/$\textrm{m}^2$ day]")
 
 # ------------- log-scale plots ---------------
-oxy = axes[1].errorbar(
-    oxygen_estimated["depth"].pint.to("m").pint.m,
-    oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
-    yerr=oxygen_estimated["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
-    ls="--",
+
+mask_no_explode = oxygen_estimated["carbon_flux"].pint.to("mmol/m^2/day").pint.m != 0
+oxy_no_explode = oxygen_estimated[mask_no_explode]
+
+axes[1].errorbar(
+    oxy_no_explode["depth"].pint.to("m").pint.m,
+    oxy_no_explode["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+    yerr=oxy_no_explode["carbon_flux_se"].pint.to("mmol/m^2/day").pint.m,
+    ls="",
     lw=1,
-    c="k",
+    c="#444",
     zorder=1,
-    capsize=5,
+    capsize=2.5,
     marker="o",
     markeredgecolor="k",
-    label="oxygen method predictions",
+    markerfacecolor="k",
+    ecolor="k",
+    elinewidth=1,
+)
+
+axes[1].plot(
+    oxy_no_explode["depth"].pint.to("m").pint.m,
+    oxy_no_explode["carbon_flux"].pint.to("mmol/m^2/day").pint.m,
+    lw=1,
+    c="#777",
+    zorder=0,
 )
 
 
@@ -297,8 +339,9 @@ for year_bin, author_dict in year_split.items():
                 c=TABLEAU[n],
                 zorder=0,
                 ls="",
-                capsize=5,
+                capsize=2.5,
                 marker=AUTHOR_SYMBOL[author],
+                elinewidth=1,
                 markersize=5,
                 markeredgecolor="k",
             )
@@ -333,8 +376,8 @@ for n, year_bin in enumerate(year_split.keys()):
     ]
 
 # ------------- legends and labels ---------------
-axes[1].set_ylabel(r"poc flux $j_\textrm{POC}$ [mmol/$\textrm{m}^2$ day]")
-axes[1].set_ylim(3e-1, 13)
+axes[1].set_ylabel(r"POC flux [mmol/$\textrm{m}^2$ day]")
+axes[1].set_ylim(2.5e-1, 13)
 axes[1].set_yscale("log")
 # leg1 = axes[1].legend(loc=(0.33, 0.7), ncol=2, handles=authors)
 # leg2 = axes[1].legend(handles=years + [oxy, fill])
@@ -342,10 +385,10 @@ axes[1].set_yscale("log")
 # axes[1].add_artist(leg2)
 
 secax = axes[1].secondary_yaxis("right", functions=(mol_to_g, g_to_mol))
-secax.set_ylabel(r"poc flux $j_\textrm{POC}$ [mg/$\textrm{m}^2$ day]")
+secax.set_ylabel(r"POC flux [mg/$\textrm{m}^2$ day]")
 
 plt.xlim(0, 1100)
-plt.xlabel(r"depth $z$ [m]")
+plt.xlabel(r"depth [m]")
 
 # ------------- save ---------------
 to_save = OUTPUT_FILE_LOC / f"carbon_flux.pdf"

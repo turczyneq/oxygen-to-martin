@@ -147,14 +147,43 @@ fig = plt.figure(
 oxy = plt.errorbar(
     oxygen_estimated["depth"].pint.to("m").pint.m,
     oxygen_estimated["transfer_efficiency"].pint.m,
-    yerr=oxygen_estimated["transfer_efficiency_sem"].pint.m,
-    ls="--",
+    yerr=oxygen_estimated["transfer_efficiency_se"].pint.m,
+    ls="",
     lw=1,
-    c="k",
+    c="#444",
     zorder=1,
-    capsize=5,
+    capsize=2.5,
     marker="o",
     markeredgecolor="k",
+    markerfacecolor="k",
+    ecolor="k",
+    elinewidth=1,
+    # label="oxygen method predictions",
+)
+
+oxy = plt.plot(
+    oxygen_estimated["depth"].pint.to("m").pint.m,
+    oxygen_estimated["transfer_efficiency"].pint.m,
+    # ls="",
+    lw=1,
+    c="#777",
+    zorder=0,
+    # label="oxygen method predictions",
+)
+
+oxy = plt.errorbar(
+    [-20],
+    [1],
+    yerr=[1],
+    lw=1,
+    c="#777",
+    zorder=1,
+    capsize=2.5,
+    marker="o",
+    markeredgecolor="k",
+    markerfacecolor="k",
+    ecolor="k",
+    elinewidth=1,
     label="oxygen method predictions",
 )
 # plt.plot(
@@ -185,21 +214,25 @@ oxy = plt.errorbar(
 n = 0
 for year_bin, poc in year_split.items():
     label = year_bin.replace("(", "").replace("]", "").replace(", ", " - ")
-    plt.errorbar(
-        poc["depth"].pint.to("m").pint.m,
-        poc["TE"],
-        xerr=poc["depth_se"].pint.to("m").pint.m,
-        yerr=np.array(
+    yerr = np.array(
             [
                 poc["TE"] - poc["TE_low"],
                 poc["TE_up"] - poc["TE"],
             ]
-        ),
+        )
+    yerr[0, 0] = 0
+    yerr[1, 0] = 0
+    plt.errorbar(
+        poc["depth"].pint.to("m").pint.m,
+        poc["TE"],
+        xerr=poc["depth_se"].pint.to("m").pint.m,
+        yerr=yerr,
         c=TABLEAU[n],
         zorder=0,
         ls="",
         label="years " + label,
-        capsize=5,
+        capsize=2.5,
+        elinewidth=1,
         marker="o",
         markersize=5,
         markeredgecolor="k",
@@ -207,12 +240,12 @@ for year_bin, poc in year_split.items():
     n += 1
 
 # ------------- legends and labels ---------------
-plt.ylabel(r"transfer efficiency $\textrm{TE}$ [1]")
+plt.ylabel(r"transfer efficiency")
 plt.ylim(0, 1.1)
 plt.legend(loc=(0.618, 0.6), labelspacing=0.5)
 
 plt.xlim(0, 1100)
-plt.xlabel(r"depth $z$ [m]")
+plt.xlabel(r"depth [m]")
 
 # ------------- save ---------------
 to_save = OUTPUT_FILE_LOC / f"transfer_efficiency.pdf"

@@ -47,6 +47,16 @@ TABLEAU20 = mpl.colormaps["tab20"].colors
 plt.style.use(STYLE_FILE)
 plt.rcParams.update({"lines.marker": ""})
 
+plt.figure()
+
+ARGO_OXYGEN["date"] = pd.to_datetime(ARGO_OXYGEN["date"], format="ISO8601")
+ARGO_OXYGEN["year"] = ARGO_OXYGEN["date"].dt.year
+
+plt.hist(ARGO_OXYGEN["year"], 20)
+
+plt.show()
+plt.close()
+
 FIGURE_WIDTH = 7
 FIGURE_HEIGHT = 3
 fig, axes = plt.subplots(

@@ -50,7 +50,6 @@ BIN_LIST_HORIZONTAL = np.array(
 BIN_LIST_LOG = np.logspace(np.log10(10), np.log10(MAXIMAL_DEPTH), 20)
 
 
-
 # =========================
 # Physical quantities
 # =========================
@@ -72,6 +71,7 @@ eddy_surface_sem = from_constants("eddy_surface_sem")
 eddy_quiescent = from_constants("eddy_quiescent")
 eddy_quiescent_sem = from_constants("eddy_quiescent_sem")
 eddy_attenuation = from_constants("eddy_attenuation")
+respiration_oxy_to_carbon = from_constants("respiration_oxy_to_carbon")
 
 
 def average_eddy(z_list, eddy_surface=eddy_surface, eddy_quiescent=eddy_quiescent):
@@ -81,13 +81,11 @@ def average_eddy(z_list, eddy_surface=eddy_surface, eddy_quiescent=eddy_quiescen
             eddy_surface * np.exp(-eddy_attenuation * z * ureg("m")) + eddy_quiescent
         ) / eddy_unit
 
-    return (
-        np.array(
-            [
-                integ.quad(kappa, z_min, z_max)[0] / (z_max - z_min)
-                for z_min, z_max in zip(z_list[:-1], z_list[1:])
-            ]
-        )
+    return np.array(
+        [
+            integ.quad(kappa, z_min, z_max)[0] / (z_max - z_min)
+            for z_min, z_max in zip(z_list[:-1], z_list[1:])
+        ]
     )
 
 
@@ -153,7 +151,7 @@ def create_value_matrix(
     info_dict,
     adjust_seasonality=True,
     adjust_float_id=True,
-    adjust_horizontal=False,
+    adjust_horizontal=True,
 ):
 
     depth_bins = info_dict["bin_list"]
@@ -194,9 +192,12 @@ def create_value_matrix(
     # ===========================
 
     if adjust_seasonality:
-
-        cos_series = np.cos((2 * np.pi / 365) * day_of_year)
-        sin_series = np.sin((2 * np.pi / 365) * day_of_year)
+        if df["day_of_year"].iloc[0] == "avg":
+            cos_series = 0
+            sin_series = 0
+        else:
+            cos_series = np.cos((2 * np.pi / 365) * day_of_year)
+            sin_series = np.sin((2 * np.pi / 365) * day_of_year)
 
         df_cos = df_depth.mul(cos_series, axis=0).add_prefix("cos_")
         df_sin = df_depth.mul(sin_series, axis=0).add_prefix("sin_")
@@ -257,7 +258,7 @@ def make_fit(station_df, info_dict, print_summary=True, **kwargs):
         raise ValueError("oxy concentration below zero, fit failed")
 
     y = pd.DataFrame({"oxygen": np.log(oxy)})
-    model = sm.OLS(y, X).fit(cov_type="HC3")
+    model = sm.OLS(y, X).fit()
 
     if print_summary:
         print(model.summary())
@@ -314,14 +315,17 @@ def get_depth_series_exponentiated(model, X_initial, info_dict, t, zargs, **kwar
 
 def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 
-    print(
-        "WARNING! This function operates on oxy, not log(oxy)\n",
-        "keep this in mind when doing anything further",
-    )
+    # print(
+    #     "WARNING! This function operates on oxy, not log(oxy)\n",
+    #     "keep this in mind when doing anything further",
+    # )
 
     targs = np.linspace(0, 365, 500)
 
-    to_prediction_matrix = _prepare_fitting_array(zargs, targs)
+    # to_prediction_matrix = _prepare_fitting_array(zargs, targs)
+    to_prediction_matrix = pd.DataFrame()
+    to_prediction_matrix["depth"] = zargs
+    to_prediction_matrix["day_of_year"] = "avg"
     to_prediction_matrix["wmo_id"] = "avg"
     to_prediction_matrix["northings_wrt_station"] = 0
     to_prediction_matrix["eastings_wrt_station"] = 0
@@ -337,18 +341,23 @@ def get_average_series(model, X_initial, info_dict, zargs, **kwargs):
 
     prediction["oxygen"] = np.exp(prediction["mean"])
 
-    cov = model.cov_params()
-
-    temp_to_var = to_predict.mul(prediction["oxygen"], axis=0)
-    temp_to_var["depth"] = to_prediction_matrix["depth"]
-    term_to_square = temp_to_var.groupby(["depth"]).mean()
-
     mean_df = pd.DataFrame()
-    mean_df["oxygen"] = prediction[["depth", "oxygen"]].groupby(["depth"]).mean()
+    mean_df["depth"] = prediction["depth"]
+    mean_df["oxygen"] = np.exp(prediction["mean"])
+    mean_df["oxygen_se"] = prediction["mean_se"] * mean_df["oxygen"]
 
-    mean_df["oxygen_se"] = np.sqrt((term_to_square @ cov * term_to_square).sum(axis=1))
-    mean_df = mean_df.reset_index()
-    mean_df["depth"] = zargs
+    # cov = model.cov_params()
+
+    # temp_to_var = to_predict.mul(prediction["oxygen"], axis=0)
+    # temp_to_var["depth"] = to_prediction_matrix["depth"]
+    # term_to_square = temp_to_var.groupby(["depth"]).mean()
+
+    # mean_df = pd.DataFrame()
+    # mean_df["oxygen"] = prediction[["depth", "oxygen"]].groupby(["depth"]).mean()
+
+    # mean_df["oxygen_se"] = np.sqrt((term_to_square @ cov * term_to_square).sum(axis=1))
+    # mean_df = mean_df.reset_index()
+    # mean_df["depth"] = zargs
 
     return mean_df
 
@@ -579,11 +588,11 @@ def compute_flux(
     result_df["eddy_diffusivity"] = result_df["eddy_diffusivity"].astype(
         f"pint[{eddy_unit}]"
     )
-    
-    result_df["carbon_flux"] = (
+
+    result_df["carbon_flux"] = (1 / respiration_oxy_to_carbon) * (
         result_df["carbon_flux"] - result_df.iloc[0]["carbon_flux"]
     )
-    result_df["carbon_flux_se"] = np.sqrt(
+    result_df["carbon_flux_se"] = (1 / respiration_oxy_to_carbon) * np.sqrt(
         (kappa * result_df["oxy_derivative_se"]) ** 2
         + (surface_eddy * surface_deriv_se) ** 2
         + eddy_quiescent_sem**2 * (surface_deriv - result_df["oxy_derivative"]) ** 2
@@ -606,7 +615,7 @@ def compute_flux(
 
     result_df_temp = result_df.copy()
     result_df_temp["bin_left"] = bin_left
-    temp = result_df_temp[result_df_temp["depth"] > 100 * ureg("m")]
+    temp = result_df_temp[result_df_temp["depth"] > 90 * ureg("m")]
     euph_flux = temp.iloc[0]["carbon_flux"]
     euph_deriv = temp.iloc[0]["oxy_derivative"]
     euph_deriv_se = temp.iloc[0]["oxy_derivative_se"]
@@ -673,6 +682,216 @@ def assign_units(df, units_dict):
     return df
 
 
+def bootstrap_flux(
+    raw_df,
+    info_dict,
+    units_dict,
+    eddy_surface=eddy_surface,
+    eddy_quiescent=eddy_quiescent,
+    eddy_attenuation=eddy_attenuation,
+    how_many=300,
+    **kwargs,
+):
+
+    # ===========================================
+    # Make fit to list on log r
+    # ===========================================
+
+    df_initial, info_dict = _prepare_data(raw_df)
+
+    # ===========================================
+    # Do bootstrap statistics on floats
+    # ===========================================
+
+    all_float_ids = info_dict["all_float_ids"]
+    n_floats = len(all_float_ids)
+    results = []
+    float_dict = dict(tuple(df_initial.groupby("wmo_id")))
+
+    print("making bootstrap statistics, this might take a while")
+    for n in tqdm.tqdm(range(how_many)):
+        sampled_ids = np.random.choice(all_float_ids, size=n_floats, replace=True)
+
+        sampled_df = pd.concat(
+            [float_dict[fid] for fid in sampled_ids], ignore_index=True
+        )
+        sampled_model, sampled_X = make_fit(
+            sampled_df, info_dict, print_summary=False, **kwargs
+        )
+
+        sampled_flux = compute_flux(
+            sampled_model,
+            sampled_X,
+            info_dict,
+            units_dict,
+            eddy_surface=eddy_surface,
+            eddy_quiescent=eddy_quiescent,
+            eddy_attenuation=eddy_attenuation,
+            **kwargs,
+        )
+
+        # print(sampled_flux)
+        results.append(sampled_flux)
+
+    seasonality_df_bootstrap = pd.concat(results, axis=0, ignore_index=True)
+
+    sem_df = (
+        seasonality_df_bootstrap.groupby("depth", sort=False)[
+            ["carbon_flux", "transfer_efficiency"]
+        ]
+        .std()
+        .add_suffix("_se")
+        .reset_index()
+    )
+    mean_df = (
+        seasonality_df_bootstrap.groupby("depth", sort=False)[
+            ["carbon_flux", "transfer_efficiency"]
+        ]
+        .mean()
+        .reset_index()
+    )
+
+    seasonality_df = pd.merge(mean_df, sem_df, on="depth")
+    seasonality_df["depth"] = sampled_flux["depth"]
+
+    return seasonality_df
+
+
+def bootstrap_different_eddy(
+    raw_df,
+    info_dict,
+    units_dict,
+    eddy_surface_list,
+    eddy_quiescent_list,
+    eddy_attenuation=eddy_attenuation,
+    eddy_surface=eddy_surface,
+    eddy_quiescent=eddy_quiescent,
+    how_many=300,
+    **kwargs,
+):
+
+    # ===========================================
+    # Make fit to list on log r
+    # ===========================================
+
+    df_initial, info_dict = _prepare_data(raw_df)
+
+    # ===========================================
+    # Do bootstrap statistics on floats
+    # ===========================================
+
+    all_float_ids = info_dict["all_float_ids"]
+    n_floats = len(all_float_ids)
+    results_surf = {eddy_surf: [] for eddy_surf in eddy_surface_list}
+    results_quie = {eddy_quie: [] for eddy_quie in eddy_quiescent_list}
+    float_dict = dict(tuple(df_initial.groupby("wmo_id")))
+
+    print("making bootstrap statistics, this might take a while")
+    for n in tqdm.tqdm(range(how_many)):
+        sampled_ids = np.random.choice(all_float_ids, size=n_floats, replace=True)
+
+        sampled_df = pd.concat(
+            [float_dict[fid] for fid in sampled_ids], ignore_index=True
+        )
+        sampled_model, sampled_X = make_fit(
+            sampled_df, info_dict, print_summary=False, **kwargs
+        )
+
+        results_quie = {
+            eddy_quie: results_quie[eddy_quie]
+            + [
+                compute_flux(
+                    sampled_model,
+                    sampled_X,
+                    info_dict,
+                    units_dict,
+                    eddy_surface=eddy_surface,
+                    eddy_quiescent=eddy_quie * eddy_unit,
+                    eddy_attenuation=eddy_attenuation,
+                    **kwargs,
+                )
+            ]
+            for eddy_quie in eddy_quiescent_list
+        }
+
+        results_surf = {
+            eddy_surf: results_surf[eddy_surf]
+            + [
+                compute_flux(
+                    sampled_model,
+                    sampled_X,
+                    info_dict,
+                    units_dict,
+                    eddy_surface=eddy_surf * eddy_unit,
+                    eddy_quiescent=eddy_quiescent,
+                    eddy_attenuation=eddy_attenuation,
+                    **kwargs,
+                )
+            ]
+            for eddy_surf in eddy_surface_list
+        }
+
+    to_exp_quie = []
+    to_exp_surf = []
+
+    for eddy_quie in eddy_quiescent_list:
+        seasonality_df_bootstrap = pd.concat(
+            results_quie[eddy_quie], axis=0, ignore_index=True
+        )
+
+        sem_df = (
+            seasonality_df_bootstrap.groupby("depth", sort=False)[
+                ["carbon_flux", "transfer_efficiency"]
+            ]
+            .std()
+            .add_suffix("_se")
+            .reset_index()
+        )
+        mean_df = (
+            seasonality_df_bootstrap.groupby("depth", sort=False)[
+                ["carbon_flux", "transfer_efficiency"]
+            ]
+            .mean()
+            .reset_index()
+        )
+
+        seasonality_df = pd.merge(mean_df, sem_df, on="depth")
+        seasonality_df["depth"] = results_quie[eddy_quie][0]["depth"]
+        seasonality_df["eddy_quiescent"] = eddy_quie
+        to_exp_quie.append(seasonality_df.copy())
+
+    for eddy_surf in eddy_surface_list:
+        seasonality_df_bootstrap = pd.concat(
+            results_surf[eddy_surf], axis=0, ignore_index=True
+        )
+
+        sem_df = (
+            seasonality_df_bootstrap.groupby("depth", sort=False)[
+                ["carbon_flux", "transfer_efficiency"]
+            ]
+            .std()
+            .add_suffix("_se")
+            .reset_index()
+        )
+        mean_df = (
+            seasonality_df_bootstrap.groupby("depth", sort=False)[
+                ["carbon_flux", "transfer_efficiency"]
+            ]
+            .mean()
+            .reset_index()
+        )
+
+        seasonality_df = pd.merge(mean_df, sem_df, on="depth")
+        seasonality_df["depth"] = results_surf[eddy_surf][0]["depth"]
+        seasonality_df["eddy_surface"] = eddy_surf
+        to_exp_surf.append(seasonality_df.copy())
+
+    to_exp_surf = pd.concat(to_exp_surf, axis=0, ignore_index=True)
+    to_exp_quie = pd.concat(to_exp_quie, axis=0, ignore_index=True)
+
+    return to_exp_surf, to_exp_quie
+
+
 if __name__ == "__main__":
     print(
         " ===================================================================================\n",
@@ -683,6 +902,7 @@ if __name__ == "__main__":
     papa_df, info_dict = _prepare_data(papa_df_raw)
 
     adjustments = {}
+    adjustments = {"adjust_horizontal": False}
     units_dict = {
         "oxygen": papa_df_raw["oxygen"].pint.units,
         "depth": papa_df_raw["depth"].pint.units,
@@ -691,7 +911,7 @@ if __name__ == "__main__":
     papa_oxygen, X = make_fit(papa_df, info_dict, **adjustments)
 
     zargs = np.linspace(0, 2000, 1500)
-    zargs_small = np.linspace(0, 2000, 10)
+    zargs_small = np.linspace(0, 500, 10)
     targs = np.linspace(0, 365, 365)
 
     depth_100_days = get_depth_series(
@@ -700,10 +920,24 @@ if __name__ == "__main__":
     time_series = get_days_series(papa_oxygen, X, info_dict, 100, targs, **adjustments)
     get_seasonality(papa_oxygen, X, info_dict, zargs_small, **adjustments)
 
-    get_average_series(papa_oxygen, X, info_dict, zargs_small, **adjustments)
+    avg_oxy = get_average_series(papa_oxygen, X, info_dict, zargs_small, **adjustments)
 
-    flux = compute_flux(papa_oxygen, X, info_dict, units_dict, **adjustments)
-    
-    plt.figure()
-    plt.matshow(X.corr())
-    plt.show()
+    eddy_quiescent_list = [eddy_quiescent / eddy_unit, eddy_quiescent / 2 / eddy_unit]
+    eddy_surface_list = [eddy_surface / eddy_unit, eddy_surface / 2 / eddy_unit]
+    test = bootstrap_different_eddy(
+        papa_df_raw,
+        info_dict,
+        units_dict,
+        eddy_surface_list,
+        eddy_quiescent_list,
+        eddy_surface=eddy_surface,
+        eddy_quiescent=eddy_quiescent,
+        eddy_attenuation=eddy_attenuation,
+        how_many=2,
+    )
+
+    # flux = compute_flux(papa_oxygen, X, info_dict, units_dict, **adjustments)
+
+    # plt.figure()
+    # plt.matshow(X.corr())
+    # plt.show()

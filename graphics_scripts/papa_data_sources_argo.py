@@ -6,6 +6,7 @@ import datetime
 
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
+import matplotlib.ticker as mticker
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 
@@ -127,6 +128,7 @@ gl = ax_globe.gridlines(
 )
 gl.top_labels = False
 gl.right_labels = False
+gl.ylocator = mticker.MultipleLocator(4)
 
 ax_globe.plot(
     -145, 50.0, marker="o", color="k", markersize=1, transform=ccrs.PlateCarree()
@@ -186,7 +188,7 @@ box = 150
 ax_right.set_ylim([None, 2])
 ax_right.invert_yaxis()  # ocean style
 ax_right.set_xlabel("date")
-ax_right.set_ylabel("depth $z$ [km]")
+ax_right.set_ylabel("depth [km]")
 ax_right.set_xticks(tick_locations)
 ax_right.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
 ax_left.set_aspect("equal")
@@ -194,8 +196,8 @@ ax_left.set_xticks(ticks, labels=[-1, 0, 1])
 ax_left.set_yticks(ticks, labels=[-1, 0, 1])
 ax_left.set_xlim([-box, box])
 ax_left.set_ylim([-box, box])
-ax_left.set_xlabel("eastings $x$ [100 km]")
-ax_left.set_ylabel("northings $y$ [100 km]")
+ax_left.set_xlabel("eastings [100 km]")
+ax_left.set_ylabel("northings [100 km]")
 
 LABEL_X = -0.13
 LABEL_Y = 1.0

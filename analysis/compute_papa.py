@@ -74,13 +74,16 @@ z_depths = np.array([15, 75, 225, 500])
 
 # seazonality = oxy.bootstrap_seasonality(papa_df_raw, zargs_boot)
 
-sezonal_prediction = oxy.get_depth_series_exponentiated(papa_oxygen, X, info_dict, targs, z_depths)
+sezonal_prediction = oxy.get_depth_series_exponentiated(
+    papa_oxygen, X, info_dict, targs, z_depths
+)
 sezonal_prediction = oxy.assign_units(sezonal_prediction, units_dict)
 
 average_depth = oxy.get_average_series(papa_oxygen, X, info_dict, zargs_small)
 average_depth = oxy.assign_units(average_depth, units_dict)
 
-carbon_flux = oxy.compute_flux(papa_oxygen, X, info_dict, units_dict)
+carbon_flux = oxy.bootstrap_flux(papa_df_raw, info_dict, units_dict, how_many=1000)
+# carbon_flux = oxy.compute_flux(papa_oxygen, X, info_dict, units_dict)
 
 # for key, data in different_times.items():
 #     to_save = OUTPUT_FILE_LOC / f"{key}_argo.csv"

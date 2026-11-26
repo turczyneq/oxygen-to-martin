@@ -54,55 +54,32 @@ units_dict = {
 
 papa_oxygen, X = oxy.make_fit(papa_df, info_dict)
 
-surface_list = np.logspace(np.log10(2e-4), np.log10(3e-3), 40)
+surface_list = np.logspace(np.log10(2e-4), np.log10(3e-3), 20)
 ii = np.searchsorted(surface_list, float(eddy_surface / eddy_unit))
 surface_list = np.insert(surface_list, ii, float(eddy_surface / eddy_unit))
 
-test_surface_diffusivity = pd.DataFrame()
-for eddy_surf in surface_list:
-    temp = (
-        oxy.compute_flux(
-            papa_oxygen,
-            X,
-            info_dict,
-            units_dict,
-            eddy_surface=eddy_surf * eddy_unit,
-            eddy_quiescent=eddy_quiescent,
-            eddy_attenuation=eddy_attenuation,
-        )
-    )[["depth", "transfer_efficiency", "transfer_efficiency_sem_pure_oxy"]]
-    temp["eddy_surface"] = eddy_surf
-    test_surface_diffusivity = pd.concat(
-        [test_surface_diffusivity, temp], ignore_index=True
-    )
+deep_list = np.logspace(np.log10(2e-6), np.log10(8e-5), 20)
+ii = np.searchsorted(deep_list, float(eddy_quiescent / eddy_unit))
+deep_list = np.insert(deep_list, ii, float(eddy_quiescent / eddy_unit))
+
+test_surface_diffusivity, test_quiescent_diffusivity = oxy.bootstrap_different_eddy(
+    papa_df_raw,
+    info_dict,
+    units_dict,
+    surface_list,
+    deep_list,
+    eddy_surface=eddy_surface,
+    eddy_quiescent=eddy_quiescent,
+    eddy_attenuation=eddy_attenuation,
+    how_many=300,
+)
+
 test_surface_diffusivity["eddy_surface"] = test_surface_diffusivity[
     "eddy_surface"
 ].astype(f"pint[m^2/s]")
 
-
-deep_list = np.logspace(np.log10(2e-6), np.log10(8e-5), 40)
-ii = np.searchsorted(deep_list, float(eddy_quiescent / eddy_unit))
-deep_list = np.insert(deep_list, ii, float(eddy_quiescent / eddy_unit))
-
-test_quiescent_diffusivity = pd.DataFrame()
-for eddy_quiesc in deep_list:
-    temp = (
-        oxy.compute_flux(
-            papa_oxygen,
-            X,
-            info_dict,
-            units_dict,
-            eddy_surface=eddy_surface,
-            eddy_quiescent=eddy_quiesc * eddy_unit,
-            eddy_attenuation=eddy_attenuation,
-        )
-    )[["depth", "transfer_efficiency", "transfer_efficiency_sem_pure_oxy"]]
-    temp["eddy_surface"] = eddy_quiesc
-    test_quiescent_diffusivity = pd.concat(
-        [test_quiescent_diffusivity, temp], ignore_index=True
-    )
 test_quiescent_diffusivity["eddy_quiescent"] = test_quiescent_diffusivity[
-    "eddy_surface"
+    "eddy_quiescent"
 ].astype(f"pint[m^2/s]")
 
 

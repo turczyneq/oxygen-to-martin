@@ -58,6 +58,12 @@
         "units": "1/m",
         "reference": "TODO"
     },
+    "respiration_oxy_to_carbon": {
+        "value": 1.45,
+        "units": "1",
+        "comment": "ration of moles of O_2 and C IN MOLES during oxic remineralisation",
+        "reference": "Hedges, J. et al. (2002). The biochemical and elemental compositions of marine plankton: A NMR perspective, Marine Chemistry, 78, 47-63,https://doi.org/https://doi.org/10.1016/S03044203(02)00009-9," 
+    },
     "chlorophil_activity": {
         "value": 8.65e-4,
         "units": "mg_C/(mg_Chl_a * s)",
