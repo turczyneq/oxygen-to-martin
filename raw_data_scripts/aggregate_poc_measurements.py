@@ -81,11 +81,12 @@ sediment_moore_wong["type"] = "sediment"
 sediment_moore_wong["reference"] = "Wong et al. 1999"
 sediment_moore_wong["measurement_author"] = "Wong et al. 1999"
 
-mouw["reference"] ="Mouw et al. 2016"
-mouw = mouw.rename(colums={"source": "measurement_author"})
+mouw["reference"] = "Mouw et al. 2016"
+mouw["type"] = mouw["type"].str.replace('sediment_trap','sediment')
+mouw = mouw.rename(columns={"source": "measurement_author"})
 
 tian["reference"] = "Tian et al. 2024"
-tian = tian.rename(colums={"source": "measurement_author"})
+tian = tian.rename(columns={"source": "measurement_author"})
 
 mackinson_th["type"] = "th234"
 mackinson_th["reference"] = "Mackinson et al. 2015"
