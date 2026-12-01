@@ -43,14 +43,17 @@ imp_aanderaa["depth"] = (imp_aanderaa["pressure"] / (water_density * g)).pint.to
 
 imp_winkler = sb_to_pint.pint_from_sb_path(winkler_raw_path)
 imp_winkler["oxygen"] = imp_winkler["oxygen"] * ml_to_umol_O2
+cols = ["year", "month", "day", "hour", "minute", "second"]
+plain_df = imp_winkler[cols].pint.dequantify().droplevel("unit", axis=1)
+imp_winkler["date"] = pd.to_datetime(plain_df).dt.strftime("%Y%m%d")
 
 imp_seabird = sb_to_pint.pint_from_sb_path(seabird_raw_path)
 imp_seabird["oxygen"] = imp_seabird["oxygen"] * ml_to_umol_O2
 imp_seabird["depth"] = (imp_seabird["pressure"] / (water_density * g)).pint.to("m")
 
-aanderaa = imp_aanderaa[["depth", "oxygen"]]
-winkler = imp_winkler[["depth", "oxygen"]]
-seabird = imp_seabird[["depth", "oxygen"]]
+aanderaa = imp_aanderaa[["date", "depth", "oxygen"]]
+winkler = imp_winkler[["date","depth", "oxygen"]]
+seabird = imp_seabird[["date","depth", "oxygen"]]
 
 pint_csv.pint_pandas_to_csv(aanderaa, aanderaa_clean_path)
 pint_csv.pint_pandas_to_csv(winkler, winkler_clean_path)
