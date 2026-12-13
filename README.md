@@ -33,7 +33,7 @@ Raw files are reproduced from open repositories. Consult the original sources fo
 Software in this repository is licensed under GPLv3 or later. 
 Processed files are licenced under GPLv3 or later or CC-BY-SA 4.0 or CC-BY-SA 3.0 the users choice.
 
-Copyright (C) 2026 - Jan Turcyznowicz and Radost Waszkiewicz
+Copyright (C) 2026 - Jan Turczynowicz and Radost Waszkiewicz
 
 ## How to cite
 
