@@ -24,6 +24,9 @@ INPUT_FILE_SEDIMENT_MACKINSON = (
 INPUT_FILE_TH_MACKINSON = (
     HERE / "raw_data" / "poc_flux" / "poc_flux_mackinson_thorium_2015.csv"
 )
+INPUT_FILE_TH_LUO = (
+    HERE / "raw_data" / "poc_flux" / "poc_flux_luo_2013.csv"
+)
 
 INPUT_FILE_CONSTANTS = HERE / "physical_values.json"
 
@@ -52,8 +55,9 @@ mouw = pint_csv.pint_pandas_from_csv(INPUT_FILE_MOUW)
 tian = pint_csv.pint_pandas_from_csv(INPUT_FILE_TIAN)
 mackinson_th = pint_csv.pint_pandas_from_csv(INPUT_FILE_TH_MACKINSON)
 mackinson_sed = pint_csv.pint_pandas_from_csv(INPUT_FILE_SEDIMENT_MACKINSON)
+luo = pint_csv.pint_pandas_from_csv(INPUT_FILE_TH_LUO)
 
-for df in [mouw, tian, sediment_moore_wong, sediment_wong]:
+for df in [mouw, tian, sediment_moore_wong, sediment_wong, luo]:
     df["carbon_flux"] = (
         df["carbon_flux"].astype("pint[mg/m^2/day]") / MOLECULAR_WEIGHT
     ).pint.to("mmol/m^2/day")
@@ -106,6 +110,7 @@ all_flux_df = pd.concat(
         tian,
         mackinson_sed,
         mackinson_th,
+        luo,
     ],
 )
 

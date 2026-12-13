@@ -144,7 +144,7 @@ year_split_std = {
 FIGURE_WIDTH = 7 * (1.15)
 FIGURE_HEIGHT = 5 * (1.15)
 
-SYMBOLS = ["s", "D", "v", "P", "^", "<", ">", "*"]
+SYMBOLS = ["s", "D", "v", "P", "^", "<", ">", "*", "H"]
 AUTHOR_SYMBOL = {
     author: symbol
     for symbol, author in zip(
@@ -274,8 +274,8 @@ for n, year_bin in enumerate(year_split.keys()):
 # ------------- legends and labels ---------------
 axes[0].set_ylabel(r"POC flux [mmol/$\textrm{m}^2$ day]")
 axes[0].set_ylim(0, 8)
-leg1 = axes[0].legend(loc=(0.434, 0.7), ncol=2, handles=authors)
-leg2 = axes[0].legend(loc=(0.648, 0.41), handles=years + [oxy])
+leg1 = axes[0].legend(loc=(0.153, 0.75), ncol=3, handles=authors)
+leg2 = axes[0].legend(loc=(0.7, 0.46), handles=years + [oxy])
 axes[0].add_artist(leg1)
 axes[0].add_artist(leg2)
 axes[0].set_xlabel("depth [m]")
